@@ -1,0 +1,2602 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Household Operations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;600;700&display=swap" rel="stylesheet" />
+  <!--
+    A Starfleet-style operations panel for the same Home Assistant link as the
+    Engine Room (index.html). It reads and writes through api.php exactly as
+    that page does, so the backend is unchanged.
+
+    ?demo   answers from made-up readings instead of api.php, to try it anywhere
+    ?fit    lays the panel out larger to fill the window's width, for a screen
+            of its own (by the root font size; see fitPage)
+    ?quiet  silences the console sounds (see SOUNDS)
+  -->
+  <style>
+    :root {
+      --black: #000;
+      --orange: #ff9900;
+      --gold: #ffcc66;
+      --peach: #ff9966;
+      --tan: #ffcc99;
+      --lilac: #cc99cc;
+      --violet: #9999ff;
+      --blue: #99ccff;
+      --sky: #5599ff;
+      --red: #ee4444;
+      --rose: #cc6677;
+      --green: #99dd66;
+      --dim: #4a3f66;
+      --dim-text: #a598c8;
+      --well: #1a1626;
+      --side: 9.375rem;
+      --gap: 0.3125rem;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background: var(--black);
+    }
+
+    body {
+      background: var(--black);
+      color: var(--orange);
+      font-family: 'Antonio', 'Arial Narrow', sans-serif;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button {
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      color: var(--black);
+      border: none;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 0.1875rem solid var(--blue);
+      outline-offset: 0.125rem;
+    }
+
+    .page {
+      max-width: 60rem;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+
+    /* ── FRAME ──
+       Each elbow is a solid corner beside a column whose own colour shows
+       only in the curve of the black hollow cut into it. */
+    .elbow {
+      display: flex;
+      gap: 0;
+    }
+
+    .corner {
+      flex: 0 0 var(--side);
+      background: var(--orange);
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 0.5rem 0.75rem;
+      color: var(--black);
+      font-size: 0.85rem;
+    }
+
+    .rest {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--orange);
+    }
+
+    .bar {
+      display: flex;
+      gap: var(--gap);
+      height: 1.625rem;
+      background: var(--black);
+    }
+
+    .bar span {
+      background: var(--orange);
+    }
+
+    .bar .grow {
+      flex: 1;
+    }
+
+    .hollow {
+      flex: 1;
+      background: var(--black);
+    }
+
+    .top .corner {
+      height: 7rem;
+      border-top-left-radius: 4.5rem;
+    }
+
+    .top .hollow {
+      border-top-left-radius: 2.125rem;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 0.375rem 0 0.375rem 2.5rem;
+      text-align: right;
+    }
+
+    .title {
+      font-size: clamp(1.5rem, 4.5vw, 2.6rem);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--orange);
+    }
+
+    .stardate {
+      font-size: 0.9rem;
+      color: var(--lilac);
+      margin-top: 0.25rem;
+    }
+
+    .bottom .corner {
+      height: 4.375rem;
+      border-bottom-left-radius: 3.5rem;
+      align-items: flex-start;
+      background: var(--violet);
+    }
+
+    .bottom .rest {
+      background: var(--violet);
+    }
+
+    .bottom .bar span {
+      background: var(--violet);
+    }
+
+    .bottom .hollow {
+      border-bottom-left-radius: 1.875rem;
+    }
+
+    .status {
+      flex: 0 1 auto;
+      min-width: 0;
+      padding: 0 0.75rem;
+      background: var(--black) !important;
+      color: var(--violet);
+      font-size: 0.95rem;
+      line-height: 1.625rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .frame.lost .status {
+      color: var(--red);
+      animation: blink 1.2s steps(2, jump-none) infinite;
+    }
+
+    .middle {
+      display: flex;
+      align-items: stretch;
+    }
+
+    /* ── MODE BUTTONS ── */
+    .side {
+      flex: 0 0 var(--side);
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+      padding: var(--gap) 0;
+    }
+
+    .mode-btn[hidden] {
+      display: none;
+    }
+
+    .mode-btn {
+      height: 3.625rem;
+      padding: 0.375rem 0.75rem;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      background: var(--mode-color);
+      font-size: 1.05rem;
+      text-align: right;
+      transition: filter 0.15s, background-color 0.2s;
+    }
+
+    .mode-btn .num {
+      font-size: 0.7rem;
+      align-self: flex-start;
+      opacity: 0.7;
+    }
+
+    .mode-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    .mode-btn[aria-pressed="true"] {
+      background: #ffeedd;
+      box-shadow: inset -0.625rem 0 0 var(--mode-color);
+    }
+
+    .side .filler {
+      flex: 1;
+      min-height: 1.875rem;
+      background: var(--tan);
+    }
+
+    .side .filler.short {
+      flex: 0 0 1.375rem;
+      min-height: 0;
+      background: var(--peach);
+    }
+
+    .content {
+      flex: 1;
+      min-width: 0;
+      padding: 0.875rem 0 0.875rem 1.375rem;
+      transition: opacity 0.3s;
+    }
+
+    .frame.lost:not(.clocks) .readouts,
+    .frame.lost .controls {
+      opacity: 0.45;
+    }
+
+    /* ── READOUTS ── */
+    .readouts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9.375rem, 1fr));
+      gap: 0.75rem 1rem;
+      margin-bottom: 1.375rem;
+      transition: opacity 0.3s;
+    }
+
+    .readout {
+      position: relative;
+      padding: 0.25rem 0 0.25rem 1.125rem;
+      min-width: 0;
+    }
+
+    /* A pill-ended upright on the left, in the readout's own colour. */
+    .readout::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0.5625rem;
+      border-radius: 0.3125rem;
+      background: var(--accent);
+    }
+
+    .readout:nth-child(1) { --accent: var(--orange); }
+    .readout:nth-child(2) { --accent: var(--lilac); }
+    .readout:nth-child(3) { --accent: var(--blue); }
+    .readout:nth-child(4) { --accent: var(--gold); }
+
+    .readout-label {
+      font-size: 0.8rem;
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .readout-value {
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 700;
+      line-height: 1.05;
+      color: #ffeedd;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .readout-value small {
+      font-size: 0.45em;
+      margin-left: 0.25rem;
+      color: var(--accent);
+    }
+
+    /* Segmented meters: the mask cuts the fill into blocks. */
+    @property --pct {
+      syntax: '<percentage>';
+      inherits: true;
+      initial-value: 0%;
+    }
+
+    .meter {
+      --pct: 0%;
+      --fill: var(--accent, var(--orange));
+      height: 0.75rem;
+      margin-top: 0.375rem;
+      background: linear-gradient(90deg, var(--fill) var(--pct), var(--dim) var(--pct));
+      -webkit-mask: repeating-linear-gradient(90deg, #000 0 0.5625rem, transparent 0.5625rem 0.75rem);
+      mask: repeating-linear-gradient(90deg, #000 0 0.5625rem, transparent 0.5625rem 0.75rem);
+      transition: --pct 0.5s;
+    }
+
+    .meter[hidden] {
+      display: block;
+      visibility: hidden;
+    }
+
+    /* ── SECTION STRIPS ── */
+    .strip {
+      display: flex;
+      align-items: center;
+      gap: var(--gap);
+      height: 1.375rem;
+      margin: 0 0 0.875rem;
+    }
+
+    .strip::before,
+    .strip::after {
+      content: '';
+      height: 100%;
+      background: var(--strip, var(--lilac));
+    }
+
+    .strip::before {
+      flex: 0 0 1.375rem;
+      border-radius: 0.6875rem 0 0 0.6875rem;
+    }
+
+    .strip::after {
+      flex: 1;
+      border-radius: 0 0.6875rem 0.6875rem 0;
+    }
+
+    .strip span {
+      padding: 0 0.375rem;
+      color: var(--strip, var(--lilac));
+      font-size: 1rem;
+      white-space: nowrap;
+    }
+
+    .strip.spaced {
+      margin-top: 1.375rem;
+    }
+
+    /* ── BUTTONS ── */
+    .pill {
+      min-height: 2.875rem;
+      padding: 0.375rem 1.125rem;
+      border-radius: 1.4375rem;
+      background: var(--pill, var(--peach));
+      font-size: 1rem;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      text-align: right;
+      transition: filter 0.15s, background-color 0.2s;
+    }
+
+    .pill:hover:not(:disabled) {
+      filter: brightness(1.15);
+    }
+
+    .pill:active:not(:disabled) {
+      filter: brightness(1.35);
+    }
+
+    .pill[aria-pressed="true"] {
+      background: #ffeedd;
+      box-shadow: inset 0 0 0 0.25rem var(--pill, var(--peach));
+    }
+
+    .pill:disabled:not([aria-pressed="true"]):not(.pending) {
+      background: var(--dim);
+      color: #201a30;
+    }
+
+    .pending {
+      animation: blink 0.7s steps(2, jump-none) infinite;
+    }
+
+    @keyframes blink {
+      50% {
+        filter: brightness(0.55);
+      }
+    }
+
+    .choice-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .choice-row .pill {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .note {
+      color: var(--dim-text);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      margin-bottom: 0.5rem;
+    }
+
+    .note strong {
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    /* ── LIGHTS ── */
+    .lights {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem 0.75rem;
+    }
+
+    .light {
+      display: flex;
+      gap: var(--gap);
+      min-width: 0;
+    }
+
+    .light .toggle {
+      flex: 0 0 4rem;
+      min-height: 2.875rem;
+      border-radius: 1.4375rem 0 0 1.4375rem;
+      background: var(--dim);
+      color: #cfc4ee;
+      font-size: 0.95rem;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    .light .toggle[aria-checked="true"] {
+      background: var(--gold);
+      color: var(--black);
+    }
+
+    .light .toggle:disabled:not(.pending) {
+      background: #3a2030;
+      color: var(--rose);
+    }
+
+    .light .name {
+      flex: 1;
+      min-width: 0;
+      padding: 0.375rem 0.625rem;
+      background: var(--violet);
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      text-align: right;
+      font-size: 0.95rem;
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+    }
+
+    .light .name[aria-pressed="true"] {
+      background: var(--lilac);
+      box-shadow: inset -0.625rem 0 0 #ffeedd;
+    }
+
+    .light.offline .name {
+      background: var(--rose);
+    }
+
+    /* ── SLIDERS ──
+       A segmented meter behind a range input whose track is clear. */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 1.125rem;
+    }
+
+    .slider-row .label {
+      flex: 0 0 auto;
+      color: var(--lilac);
+      font-size: 0.95rem;
+    }
+
+    .slider-row .value {
+      flex: 0 0 3.25rem;
+      text-align: right;
+      color: #ffeedd;
+      font-size: 1.3rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slider {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 2.75rem;
+    }
+
+    .slider .meter {
+      position: absolute;
+      inset: 0.75rem 0;
+      height: auto;
+      margin: 0;
+      --fill: var(--gold);
+    }
+
+    .slider:has(input:disabled) {
+      filter: grayscale(0.8) brightness(0.6);
+    }
+
+    input[type="range"] {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 2.75rem;
+      background: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2.75rem;
+      background: none;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 2.75rem;
+      background: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 1rem;
+      height: 2.75rem;
+      border-radius: 0.25rem;
+      border: 0.1875rem solid var(--black);
+      background: #ffeedd;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 1rem;
+      height: 2.75rem;
+      border-radius: 0.25rem;
+      border: 0.1875rem solid var(--black);
+      background: #ffeedd;
+    }
+
+    /* ── BLINDS ── */
+    .blinds {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .blind {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--gap);
+      min-width: 0;
+    }
+
+    .blind .cap {
+      min-height: 2.25rem;
+      background: var(--peach);
+      font-size: 1rem;
+    }
+
+    .blind .cap.up {
+      border-radius: 1.125rem 1.125rem 0 0;
+    }
+
+    .blind .cap.down {
+      border-radius: 0 0 1.125rem 1.125rem;
+    }
+
+    .blind .cap:disabled {
+      background: var(--dim);
+    }
+
+    .blind .slider {
+      flex: none;
+      height: 9rem; /* two rows of them */
+      width: 100%;
+      background: var(--well);
+    }
+
+    .blind .slider .meter {
+      inset: 0.25rem 0.625rem;
+      --fill: var(--blue);
+      background: linear-gradient(0deg, var(--fill) var(--pct), var(--dim) var(--pct));
+      -webkit-mask: repeating-linear-gradient(0deg, #000 0 0.5625rem, transparent 0.5625rem 0.75rem);
+      mask: repeating-linear-gradient(0deg, #000 0 0.5625rem, transparent 0.5625rem 0.75rem);
+    }
+
+    .blind .slider.moving .meter {
+      --fill: var(--gold);
+      animation: blink 0.7s steps(2, jump-none) infinite;
+    }
+
+    .blind input[type="range"] {
+      width: 100%;
+      height: 100%;
+      writing-mode: vertical-lr;
+      direction: rtl;
+      touch-action: none; /* a drag here moves the blind, not the page */
+    }
+
+    .blind input[type="range"]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 100%;
+    }
+
+    .blind input[type="range"]::-moz-range-track {
+      width: 100%;
+      height: 100%;
+    }
+
+    .blind input[type="range"]::-webkit-slider-thumb {
+      width: 100%;
+      height: 1rem;
+    }
+
+    .blind input[type="range"]::-moz-range-thumb {
+      width: 100%;
+      height: 1rem;
+    }
+
+    .blind .name {
+      min-height: 2.75rem;
+      padding: 0.25rem 0.375rem;
+      background: var(--violet);
+      font-size: 0.8rem;
+      line-height: 1.1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    .blind .name[aria-pressed="true"] {
+      background: var(--lilac);
+      box-shadow: inset 0 -0.375rem 0 #ffeedd;
+    }
+
+    .blind .reading {
+      text-align: center;
+      color: #ffeedd;
+      font-size: 0.95rem;
+    }
+
+    /* When the automations will next open and close it, on the 24-hour clock. */
+    .blind .times {
+      display: grid;
+      grid-template-columns: auto auto;
+      justify-content: end;
+      column-gap: 0.375rem;
+      font-size: 0.75rem;
+      line-height: 1.3;
+      text-align: right;
+    }
+
+    .blind .times dt {
+      color: var(--blue);
+    }
+
+    .blind .times dd {
+      color: #ffeedd;
+    }
+
+    .blinds + .blinds {
+      margin-top: 1.25rem;
+    }
+
+    .blinds + .choice-row {
+      margin-top: 1rem;
+    }
+
+    /* ── CLIMATE ── */
+    .setpoint {
+      display: flex;
+      gap: var(--gap);
+      margin-bottom: 1rem;
+    }
+
+    .setpoint .nudge {
+      flex: 0 0 4.75rem;
+      min-height: 4.375rem;
+      background: var(--peach);
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    .setpoint .nudge:first-child {
+      border-radius: 2.1875rem 0 0 2.1875rem;
+    }
+
+    .setpoint .nudge:last-child {
+      border-radius: 0 2.1875rem 2.1875rem 0;
+    }
+
+    .setpoint .nudge:disabled {
+      background: var(--dim);
+    }
+
+    .setpoint-value {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.875rem;
+      background: var(--well);
+      color: #ffeedd;
+      font-size: 2.6rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .setpoint-value small {
+      font-size: 0.85rem;
+      color: var(--lilac);
+    }
+
+    .setpoint-value.pending {
+      color: var(--gold);
+    }
+
+    /* ── CHARTS ── */
+    .chart {
+      height: 12.5rem;
+      border-left: 0.625rem solid var(--lilac);
+      border-right: 0.625rem solid var(--lilac);
+      border-radius: 0.875rem;
+      background: var(--well);
+    }
+
+    .chart svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-grid {
+      stroke: #3a3258;
+      stroke-width: 1;
+    }
+
+    .chart-text {
+      font-family: 'Antonio', sans-serif;
+      font-size: 11px; /* the chart's own units, which its viewBox enlarges under ?fit */
+      fill: var(--dim-text);
+      letter-spacing: 0.04em;
+    }
+
+    .chart-key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      justify-content: flex-end;
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--dim-text);
+    }
+
+    .chart-key span::before {
+      content: '';
+      display: inline-block;
+      width: 1.375rem;
+      height: 0.5rem;
+      border-radius: 0.25rem;
+      margin-right: 0.375rem;
+      background: var(--key);
+      vertical-align: middle;
+    }
+
+    .scan {
+      animation: scan 1.6s ease-in-out infinite;
+    }
+
+    @keyframes scan {
+      50% {
+        opacity: 0.25;
+      }
+    }
+
+    /* ── WEATHER ── */
+    .conditions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem 1.125rem;
+      font-size: 1.15rem;
+      color: #ffeedd;
+      margin-bottom: 0.875rem;
+    }
+
+    .conditions span {
+      color: var(--lilac);
+      margin-right: 0.375rem;
+    }
+
+    .tape {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.375rem;
+      margin-bottom: 0.875rem;
+    }
+
+    .tape.hours {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: 15%;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-color: var(--lilac) transparent;
+      scrollbar-width: thin;
+      padding-bottom: 0.375rem;
+    }
+
+    .hours .tile {
+      scroll-snap-align: start;
+    }
+
+    .tile {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--well);
+      border-radius: 0 0 0.875rem 0.875rem;
+      overflow: hidden;
+    }
+
+    .tile b {
+      padding: 0.125rem 0.5rem;
+      background: var(--tile, var(--lilac));
+      color: var(--black);
+      font-weight: 600;
+      text-align: right;
+      font-size: 0.9rem;
+    }
+
+    .days .tile {
+      --tile: var(--peach);
+    }
+
+    .tile .temp {
+      padding: 0.375rem 0.5rem 0;
+      color: #ffeedd;
+      font-size: 1.35rem;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .tile .sky,
+    .tile .rain {
+      padding: 0 0.5rem;
+      color: var(--dim-text);
+      font-size: 0.75rem;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tile .rain {
+      padding-bottom: 0.375rem;
+      color: var(--blue);
+    }
+
+    /* ── POWER ── */
+    .alerts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .alert {
+      --c: var(--green);
+      min-height: 6.875rem;
+      padding: 0.625rem 0.875rem;
+      border: 0.1875rem solid var(--c);
+      border-radius: 1.375rem;
+      color: var(--c);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      text-align: right;
+      opacity: 0.5;
+    }
+
+    .alert .big {
+      font-size: clamp(1.1rem, 3.4vw, 1.7rem);
+      font-weight: 700;
+      line-height: 1.05;
+    }
+
+    .alert .small {
+      font-size: 0.85rem;
+    }
+
+    .alert.yellow {
+      --c: var(--gold);
+    }
+
+    .alert.red {
+      --c: var(--red);
+    }
+
+    .alert.lit {
+      opacity: 1;
+      background: var(--c);
+      color: var(--black);
+    }
+
+    .alert.ups-status {
+      min-height: 0;
+      margin-bottom: 0.875rem;
+    }
+
+    .readouts.ups {
+      margin-bottom: 0;
+    }
+
+    .alert.red.lit {
+      animation: red-alert 1.4s ease-in-out infinite;
+    }
+
+    @keyframes red-alert {
+      50% {
+        background: #7a1515;
+        color: var(--red);
+      }
+    }
+
+    /* ── COLLECTION ── */
+    .pickups {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .pickups .pill {
+      color: var(--black);
+      cursor: default;
+      min-width: 8.75rem;
+    }
+
+    /* ── COMMS ── */
+    .dispatch {
+      color: #ffeedd;
+      font-size: 1.15rem;
+      font-weight: 400;
+      line-height: 1.45;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.375rem;
+      padding-left: 0.75rem;
+      border-left: 0.375rem solid var(--tan);
+    }
+
+    .dispatch.bulletin {
+      border-left-color: var(--orange);
+    }
+
+    .bulletins {
+      list-style: none;
+      margin-top: 0.75rem;
+    }
+
+    .bulletins li {
+      color: var(--dim-text);
+      font-size: 0.95rem;
+      font-weight: 400;
+      line-height: 1.4;
+      margin-bottom: 0.5rem;
+      padding-left: 0.75rem;
+      border-left: 0.375rem solid var(--dim);
+    }
+
+    /* ── TRICORDER ── */
+    .chart.bars {
+      height: 10rem;
+    }
+
+    .bar-figure {
+      font-family: 'Antonio', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .bar-today {
+      fill: var(--black);
+      stroke-width: 2;
+      stroke-dasharray: 5 3;
+    }
+
+    /* ── PHONE ── */
+    @media (max-width: 760px) {
+      .tape {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .tape.hours {
+        grid-auto-columns: 29%;
+      }
+    }
+
+    @media (max-width: 620px) {
+      :root {
+        --side: 5.25rem;
+      }
+
+      .page {
+        padding: 0.5rem;
+      }
+
+      .top .corner {
+        height: 5.375rem;
+        border-top-left-radius: 3rem;
+      }
+
+      .top .hollow {
+        border-top-left-radius: 1.5rem;
+        padding-left: 1.5rem;
+      }
+
+      .bottom .corner {
+        height: 3.375rem;
+        border-bottom-left-radius: 2.5rem;
+      }
+
+      .mode-btn {
+        height: 3.125rem;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.85rem;
+      }
+
+      .mode-btn .num {
+        display: none;
+      }
+
+      .content {
+        padding-left: 0.75rem;
+      }
+
+      .readouts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.625rem;
+      }
+
+      .lights {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .blinds {
+        gap: 0.1875rem;
+      }
+
+      .blind .name {
+        font-size: 0.68rem;
+        padding: 0.1875rem;
+      }
+
+      .blind .times {
+        font-size: 0.68rem;
+        column-gap: 0.25rem;
+      }
+
+      .alerts {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .alert {
+        min-height: 4rem;
+      }
+
+      .setpoint .nudge {
+        flex-basis: 3.5rem;
+      }
+
+      .setpoint-value {
+        font-size: 2rem;
+        gap: 0.5rem;
+      }
+
+      .status {
+        font-size: 0.8rem;
+      }
+
+      .corner {
+        font-size: 0.7rem;
+        padding: 0.375rem 0.5rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <div class="frame" id="frame">
+      <header class="elbow top">
+        <div class="corner">HA-<span id="code-top">0526</span></div>
+        <div class="rest">
+          <div class="bar"><span class="grow"></span><span style="flex:0 0 3.75rem;background:var(--peach)"></span><span style="flex:0 0 1.75rem;background:var(--lilac)"></span></div>
+          <div class="hollow">
+            <div class="title">Household Operations</div>
+            <div class="stardate" id="stardate"></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="middle">
+        <nav class="side" id="modes" aria-label="Station"></nav>
+        <main class="content">
+          <div class="readouts" id="readouts"></div>
+          <div class="controls" id="controls"></div>
+        </main>
+      </div>
+
+      <footer class="elbow bottom">
+        <div class="corner">LCARS</div>
+        <div class="rest">
+          <div class="hollow"></div>
+          <div class="bar"><span style="flex:0 0 2.5rem"></span><span class="status" id="status" role="status">Initializing&hellip;</span><span class="grow"></span><span style="flex:0 0 3.75rem;background:var(--blue)"></span></div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    const PARAMS = new URLSearchParams(location.search);
+    const DEMO = PARAMS.has('demo');
+    const QUIET = PARAMS.has('quiet');
+    const API = 'api.php';
+    const POLL_MS = 5000;
+    const FORECAST_MS = 30 * 60 * 1000;
+    const SCHEDULE_MS = 15 * 60 * 1000;
+    const HISTORY_MS = 5 * 60 * 1000;
+    const PENDING_MS = 10000;
+    const BLIND_MS = 120000; // blinds take their time
+    const STEP = 0.5;
+    const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+    // The Engine Room's six stations, in the same order, then Comms: Home
+    // Assistant's morning briefing and news alerts, as on the home page; then
+    // Tricorder: a phone, through the Home Assistant app: its battery and
+    // storage, and the distance walked, steps taken and floors climbed each
+    // day this past week.
+    const MODES = [
+      { name: 'Lights', color: 'var(--gold)' },
+      { name: 'Climate', color: 'var(--peach)' },
+      { name: 'Weather', color: 'var(--lilac)' },
+      { name: 'Power', color: 'var(--orange)' },
+      { name: 'Blinds', color: 'var(--blue)' },
+      { name: 'Time', color: 'var(--violet)' },
+      { name: 'Comms', color: 'var(--tan)' },
+      { name: 'Tricorder', color: 'var(--green)' },
+    ];
+    const TIME_MODE = 5;
+    const COMMS_MODE = 6;
+    const TRICORDER_MODE = 7;
+    const BATTERY_LOW = 20;
+    const STEPS_METER_MAX = 15000;
+    const BULLETINS_EARLIER_MAX = 3;
+    const PICKUP_ITEMS = {
+      YardWaste: ['Yard waste', 'var(--tan)'],
+      GreenBin: ['Green bin', 'var(--green)'],
+      Garbage: ['Garbage', 'var(--dim-text)'],
+      Recycling: ['Recycling', 'var(--blue)'],
+      ChristmasTree: ['Christmas tree', 'var(--green)'],
+    };
+    const CONDITIONS = {
+      'clear-night': 'Clear', cloudy: 'Cloudy', exceptional: 'Severe', fog: 'Fog', hail: 'Hail',
+      lightning: 'Lightning', 'lightning-rainy': 'Storms', partlycloudy: 'Partly cloudy', pouring: 'Pouring',
+      rainy: 'Rain', snowy: 'Snow', 'snowy-rainy': 'Sleet', sunny: 'Sunny', windy: 'Windy', 'windy-variant': 'Windy',
+    };
+    const PEAKS = [
+      { key: 'off', label: 'Off-peak', condition: 'Condition green', lamp: 'green' },
+      { key: 'mid', label: 'Mid-peak', condition: 'Condition yellow', lamp: 'yellow' },
+      { key: 'on', label: 'On-peak', condition: 'Red alert', lamp: 'red' },
+    ];
+    const HVAC = [['heat', 'Heat'], ['cool', 'Cool'], ['off', 'Off']];
+
+    let mode = 0;
+    let data = null;
+    let days = null;
+    let schedule = null; // the blinds' next opening and closing times
+    let scheduleTimer = null;
+    let hours = [];
+    let activity = null; // the phone's last seven days of walking
+    // The week's bar charts, kept from one redraw to the next like CHARTS.
+    const WALK_CHARTS = [
+      { key: 'distance', title: 'Distance walked · km', color: '#ff9900', value: metres => metres / 1000, figure: km => km.toFixed(1) },
+      { key: 'steps', title: 'Steps taken', color: '#99ccff', value: steps => steps, figure: steps => steps >= 10000 ? `${+(steps / 1000).toFixed(1)}k` : String(Math.round(steps)), axis: steps => steps ? `${+(steps / 1000).toFixed(1)}k` : '0' },
+      { key: 'floors', title: 'Floors climbed', color: '#cc99cc', value: floors => floors, figure: floors => String(Math.round(floors)) },
+    ];
+    for (const chart of WALK_CHARTS) {
+      chart.node = el('div', { className: 'chart bars' });
+      chart.node.setAttribute('role', 'img');
+    }
+    const CHARTS = {
+      climate: {
+        mode: 1,
+        label: 'Indoor and target temperatures over the last 24 hours',
+        live: () => ({ current: data.climate.current, target: ['heat', 'cool'].includes(data.climate.mode) ? data.climate.target : null }),
+      },
+      outdoor: {
+        mode: 2,
+        label: 'Outdoor temperature over the last 24 hours',
+        live: () => ({ current: data.weather.temperature }),
+      },
+      humidity: {
+        mode: 1,
+        label: 'Indoor humidity over the last 24 hours',
+        live: () => ({ current: data.climate.humidity }),
+        unit: '%',
+        span: 10, // the least range shown, so that small changes don't look like swings
+        ink: { current: '#99ccff' },
+      },
+    };
+    for (const chart of Object.values(CHARTS)) {
+      chart.history = null;
+      chart.node = el('div', { className: 'chart' });
+      chart.node.setAttribute('role', 'img');
+    }
+    let lost = false;
+    let lostMessage = '';
+    let lastUpdate = null;
+    let selectedLight = null;
+    let selectedBlind = null;
+    let draftTarget = null;
+    let targetTimer = null;
+    let draggingLever = false;
+    const pending = new Map(); // what was asked for, until Home Assistant shows it
+
+    function $(id) { return document.getElementById(id); }
+
+    function el(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+
+    try {
+      const saved = Number(localStorage.getItem('lcars-mode'));
+      if (MODES[saved]) mode = saved;
+    } catch (e) { /* remembering the station is only a convenience */ }
+
+    /* ── SOUND ──
+       Short tones made here in the browser, so there are no sound files.
+       Each sound is a list of notes: [frequency in Hz, start and length in
+       seconds, and optionally a waveform]. A note is a pure tone with a
+       little of its octave above, which gives it the glassy console ring. */
+    const VOLUME = 0.06;
+    const SOUNDS = {
+      // A side button: a quick rising pair.
+      station: [[1047, 0, 0.045], [1568, 0.05, 0.07]],
+      // A command: a bright double blip.
+      command: [[1760, 0, 0.035], [1319, 0.045, 0.05]],
+      // Home Assistant has shown the change: a soft rising three.
+      confirm: [[880, 0, 0.06], [1175, 0.07, 0.06], [1760, 0.14, 0.12]],
+      // Refused, unconfirmed or link lost: low and falling.
+      fault: [[440, 0, 0.12, 'triangle'], [311, 0.13, 0.22, 'triangle']],
+    };
+    let audio = null;
+    let audioStale = false; // asked to resume, but it never did
+
+    // Browsers allow sound only after a tap, so the first tap opens it. Sounds
+    // due before then, such as a fault on loading, go unheard.
+    //
+    // Browsers also take sound away again: idle, the screen asleep, another
+    // app playing. They may leave the page's audio "suspended", which a tap
+    // can resume; or "interrupted" (Safari) or "closed", which it can't. So a
+    // tap that finds it anything but running tries to resume a suspended one,
+    // and otherwise starts afresh, as a tap may. A resume that hasn't taken
+    // within half a second marks it stale, for the next tap to replace.
+    // Sounds that don't come from a tap play only while the audio is running,
+    // rather than queueing up to burst out at the next tap.
+    function audioForSound(fromTap) {
+      if (audio?.state === 'running') return audio;
+      if (!fromTap) return null;
+      if (audio?.state === 'suspended' && !audioStale) {
+        const waiting = audio;
+        waiting.resume().catch(() => {});
+        setTimeout(() => { if (audio === waiting && waiting.state !== 'running') audioStale = true; }, 500);
+        return audio;
+      }
+      if (audio) audio.close().catch(() => {});
+      audio = new AudioContext();
+      audioStale = false;
+      if (audio.state !== 'running') audio.resume().catch(() => {});
+      return audio;
+    }
+
+    function playSound(name, fromTap = false) {
+      if (QUIET) return;
+      try {
+        const audio = audioForSound(fromTap);
+        if (!audio) return;
+        const start = audio.currentTime + 0.01;
+        for (const [frequency, at, length, wave = 'sine'] of SOUNDS[name]) {
+          [[frequency, 1], [frequency * 2, 0.25]].forEach(([pitch, share]) => {
+            const tone = audio.createOscillator();
+            const gain = audio.createGain();
+            tone.type = wave;
+            tone.frequency.value = pitch;
+            gain.gain.setValueAtTime(0.0001, start + at);
+            gain.gain.exponentialRampToValueAtTime(VOLUME * share, start + at + 0.006);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + at + length);
+            tone.connect(gain).connect(audio.destination);
+            tone.start(start + at);
+            tone.stop(start + at + length + 0.02);
+          });
+        }
+      } catch (e) { /* no sound is no matter */ }
+    }
+
+    // In the capture phase, so that the sound comes before anything the
+    // button opens, such as the question before shutting down the heating.
+    // A click also covers Enter and Space; a disabled button gives none.
+    document.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (button) playSound(button.closest('.side') ? 'station' : 'command', true);
+    }, true);
+    document.addEventListener('change', event => {
+      if (event.target.type === 'range') playSound('command', true);
+    }, true);
+
+    /* ── TIME ── */
+    // A 24-hour clock, as a starship keeps.
+    function clockText(when) {
+      if (!when) return '—';
+      return `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+    }
+
+    // Home Assistant gives only the next sunrise and the next sunset. Before
+    // sunrise, or after sunset, those are the same day's, so the day is the
+    // time between them. In daylight the next sunrise is tomorrow's, so it is
+    // taken a day back to stand for this morning's, which can be out by the
+    // minute or two the day lengthens or shortens overnight.
+    function daylightMinutes(rising, setting) {
+      if (!rising || !setting) return null;
+      const morning = setting < rising ? rising - 86400000 : rising;
+      const minutes = Math.round((setting - morning) / 60000);
+      return minutes > 0 && minutes <= 1440 ? minutes : null;
+    }
+
+    // A thousand units a year, counted from mid-1987 at 41000. For show only.
+    function stardate(now = new Date()) {
+      return (41000 + (now - Date.UTC(1987, 6, 15)) / 86400000 / 365.2425 * 1000).toFixed(1);
+    }
+
+    /* ── READOUTS ── */
+    function readoutSpecs() {
+      const now = new Date();
+      if (mode === TIME_MODE) {
+        const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 1)) / 86400000) + 1;
+        return [
+          { label: 'Local time', text: clockText(now), value: now.getHours() * 60 + now.getMinutes(), min: 0, max: 1440 },
+          { label: now.toLocaleDateString('en-CA', { weekday: 'long' }), text: now.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }), value: dayOfYear, min: 1, max: 366 },
+          { label: 'Stardate', text: stardate(now) },
+        ];
+      }
+      if (!data) return [];
+      const number = (value, digits = 0) => value === null || value === undefined ? '—' : Number(value).toFixed(digits);
+      switch (mode) {
+        case 0: {
+          const light = currentLight();
+          const rising = data.sun?.rising ? new Date(data.sun.rising) : null;
+          const setting = data.sun?.setting ? new Date(data.sun.setting) : null;
+          const daylight = daylightMinutes(rising, setting);
+          return [
+            { label: light ? light.name : 'Intensity', value: light && light.on ? light.brightness : 0, min: 0, max: 100, text: light && !light.available ? '—' : `${light && light.on ? number(light.brightness) : 0}`, suffix: '%' },
+            { label: 'Sunrise', text: clockText(rising) },
+            { label: 'Sunset', text: clockText(setting) },
+            {
+              label: 'Daylight',
+              value: daylight,
+              min: 0,
+              max: 1440,
+              text: daylight === null ? '—' : `${Math.floor(daylight / 60)}h ${String(daylight % 60).padStart(2, '0')}m`,
+            },
+          ];
+        }
+        case 1: {
+          const c = data.climate;
+          return [
+            { label: 'Interior', value: c.current, min: 10, max: 30, text: number(c.current, 1), suffix: '°C' },
+            { label: 'Target', value: c.target, min: 10, max: 30, text: c.target === null ? '—' : number(c.target, 1), suffix: '°C' },
+            { label: 'Humidity', value: c.humidity, min: 0, max: 100, text: number(c.humidity), suffix: '%' },
+          ];
+        }
+        case 2: {
+          const w = data.weather;
+          return [
+            { label: 'Exterior', value: w.temperature, min: -30, max: 40, text: number(w.temperature, 1), suffix: '°' },
+            { label: 'Humidity', value: w.humidity, min: 0, max: 100, text: number(w.humidity), suffix: '%' },
+            { label: 'Barometric', value: w.pressure, min: 960, max: 1050, text: number(w.pressure), suffix: 'hPa' },
+          ];
+        }
+        case 3: {
+          const e = data.electricity;
+          const peak = PEAKS.find(p => p.key === e.peak);
+          return [
+            { label: `Rate, ${e.unit}`, value: e.price, min: 0, max: 30, text: number(e.price, 1), suffix: '¢' },
+            { label: 'Rate period', text: peak ? peak.label : '—' },
+          ];
+        }
+        case COMMS_MODE: {
+          const d = data.dispatches;
+          const logged = d?.news ? 1 + earlierBulletins(d.news).length : 0;
+          return [
+            { label: 'Briefing received', text: dispatchWhen(d?.briefing) },
+            { label: 'Last bulletin', text: dispatchWhen(d?.news) },
+            { label: 'Bulletins logged', text: String(logged) },
+          ];
+        }
+        case TRICORDER_MODE: {
+          const p = data.phone;
+          return [
+            { label: p?.charging === 'Charging' ? 'Power cell · charging' : 'Power cell', value: p?.battery, min: 0, max: 100, text: number(p?.battery), suffix: '%' },
+            { label: 'Storage free', value: p?.storage, min: 0, max: 100, text: number(p?.storage), suffix: '%' },
+            { label: 'Steps today', value: p?.steps, min: 0, max: STEPS_METER_MAX, text: number(p?.steps) },
+            { label: 'Distance today', text: p?.distance == null ? '—' : (p.distance / 1000).toFixed(1), suffix: p?.distance == null ? '' : 'km' },
+          ];
+        }
+        default: {
+          const blind = currentBlind();
+          const position = blindPosition(blind);
+          const bearing = data.sun?.bearing ?? null;
+          const height = data.sun?.height ?? null;
+          return [
+            { label: blind.name, value: position, min: 0, max: 100, text: position === null ? '—' : String(position), suffix: position === null ? '' : '% open' },
+            { label: 'Solar bearing', value: bearing, min: 0, max: 360, text: bearing === null ? '—' : COMPASS_POINTS[Math.round(bearing / 45) % 8], suffix: bearing === null ? '' : `${Math.round(bearing)}°` },
+            { label: 'Solar elevation', value: height, min: -70, max: 70, text: height === null ? '—' : String(Math.round(height)), suffix: '°' },
+          ];
+        }
+      }
+    }
+
+    function newReadout() {
+      return el('div', { className: 'readout' },
+        el('div', { className: 'readout-label' }),
+        el('div', { className: 'readout-value' }),
+        el('div', { className: 'meter' }));
+    }
+
+    function renderReadouts() {
+      const host = $('readouts');
+      const specs = readoutSpecs();
+      while (host.children.length > specs.length) host.lastChild.remove();
+      while (host.children.length < specs.length) host.append(newReadout());
+      specs.forEach((spec, i) => fillReadout(host.children[i], spec));
+    }
+
+    // A readout shows a label, a figure with any unit small after it, and a
+    // segmented meter when the spec gives a scale.
+    function fillReadout(node, spec) {
+        node.querySelector('.readout-label').textContent = spec.label;
+        // A degree sign belongs to its number, at its size, as in 23°; a unit
+        // after it, such as the C of °C, stays small beside it.
+        const degree = spec.text !== '—' && spec.suffix?.startsWith('°');
+        const text = degree ? `${spec.text}°` : spec.text;
+        const suffix = degree ? spec.suffix.slice(1) : spec.suffix;
+        node.querySelector('.readout-value').replaceChildren(text, suffix ? el('small', { textContent: suffix }) : '');
+        const meter = node.querySelector('.meter');
+        const hasScale = spec.min !== undefined;
+        meter.hidden = !hasScale;
+        if (hasScale) {
+          const ratio = spec.value === null || spec.value === undefined ? 0
+            : Math.min(Math.max((spec.value - spec.min) / (spec.max - spec.min), 0), 1);
+          meter.style.setProperty('--pct', `${ratio * 100}%`);
+        }
+    }
+
+    /* ── API ── */
+    function call(url, options) {
+      return DEMO ? demoAnswer(url, options) : fetch(url, options);
+    }
+
+    async function send(body) {
+      const response = await call(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Engine-Room': '1' },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const reply = await response.json().catch(() => ({}));
+        throw new Error(reply.error || 'Home Assistant did not answer');
+      }
+    }
+
+    function act(key, body, isDone) {
+      pending.set(key, { until: Date.now() + PENDING_MS, isDone });
+      render();
+      send(body).then(() => {
+        setTimeout(refresh, 400);
+        setTimeout(refresh, 1500);
+      }).catch(error => {
+        pending.delete(key);
+        showFault(error.message);
+        render();
+      });
+    }
+
+    let fault = null;
+    let faultTimer = null;
+    function showFault(message) {
+      fault = message;
+      playSound('fault');
+      clearTimeout(faultTimer);
+      faultTimer = setTimeout(() => { fault = null; renderStatus(); }, 6000);
+      renderStatus();
+    }
+
+    function settlePending() {
+      let timedOut = false;
+      let confirmed = false;
+      for (const [key, entry] of pending) {
+        if (entry.isDone(data)) {
+          pending.delete(key);
+          confirmed = true;
+        } else if (Date.now() > entry.until) {
+          pending.delete(key);
+          timedOut = true;
+        }
+      }
+      if (timedOut) showFault('Command sent, but Home Assistant has not confirmed it');
+      else if (confirmed) playSound('confirm');
+    }
+
+    function lightById(snapshot, id) {
+      return snapshot.lights.find(l => l.id === id);
+    }
+
+    function switchLight(light) {
+      const on = !light.on;
+      selectedLight = light.id;
+      act(`light:${light.id}`, { action: 'light', id: light.id, on },
+        snapshot => lightById(snapshot, light.id)?.on === on);
+    }
+
+    function setBrightness(light, brightness) {
+      // Devices can round the level a little when they report it back.
+      act(`light:${light.id}`, { action: 'light', id: light.id, on: true, brightness }, snapshot => {
+        const now = lightById(snapshot, light.id);
+        return now?.on && Math.abs((now.brightness ?? 0) - brightness) <= 2;
+      });
+    }
+
+    function blindPositions(blind) {
+      return blind.members.filter(m => m.available && m.position !== null).map(m => m.position);
+    }
+
+    function blindPosition(blind) {
+      const known = blindPositions(blind);
+      return known.length ? Math.round(known.reduce((sum, p) => sum + p, 0) / known.length) : null;
+    }
+
+    function moveBlinds(blinds, position) {
+      const moving = blinds.filter(b => b.members.some(m => m.available));
+      if (!moving.length) return;
+      moving.forEach(blind => pending.set(`blind:${blind.name}`, {
+        until: Date.now() + BLIND_MS,
+        position,
+        ids: blind.members.map(m => m.id),
+        isDone: snapshot => blindPositions(blindColumns(snapshot).flat().find(b => b.name === blind.name))
+          .every(p => Math.abs(p - position) <= 2),
+      }));
+      render();
+      const ids = moving.flatMap(b => b.members.filter(m => m.available).map(m => m.id));
+      send({ action: 'blinds', ids, position }).then(() => {
+        setTimeout(refresh, 400);
+        setTimeout(refresh, 1500);
+      }).catch(error => {
+        moving.forEach(blind => pending.delete(`blind:${blind.name}`));
+        showFault(error.message);
+        render();
+      });
+    }
+
+    function nudgeTarget(direction) {
+      const c = data.climate;
+      const base = draftTarget ?? c.target;
+      draftTarget = Math.min(Math.max(base + direction * STEP, c.min), c.max);
+      renderControls();
+      clearTimeout(targetTimer);
+      targetTimer = setTimeout(() => {
+        targetTimer = null;
+        const temperature = draftTarget;
+        act('target', { action: 'thermostat_target', temperature },
+          snapshot => snapshot.climate.target === temperature);
+      }, 700);
+    }
+
+    function setHvac(key) {
+      if (key === 'off' && !confirm('Shut down the heating and cooling?')) return;
+      act(`hvac:${key}`, { action: 'thermostat_mode', mode: key }, snapshot => snapshot.climate.mode === key);
+    }
+
+    /* ── CONTROLS ── */
+    function strip(text, color, spaced = false) {
+      const node = el('div', { className: `strip${spaced ? ' spaced' : ''}` }, el('span', { textContent: text }));
+      if (color) node.style.setProperty('--strip', color);
+      return node;
+    }
+
+    function currentLight() {
+      if (!data) return null;
+      return data.lights.find(l => l.id === selectedLight) ?? data.lights.find(l => l.on) ?? data.lights[0];
+    }
+
+    function slider(props, vertical = false) {
+      const input = el('input', { type: 'range', ...props });
+      const meter = el('div', { className: 'meter' });
+      const show = () => {
+        const ratio = (Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min));
+        meter.style.setProperty('--pct', `${ratio * 100}%`);
+      };
+      show();
+      input.addEventListener('input', show);
+      input.addEventListener('pointerdown', () => { draggingLever = true; });
+      input.addEventListener('pointerup', () => { draggingLever = false; });
+      input.addEventListener('pointercancel', () => { draggingLever = false; });
+      return { input, node: el('div', { className: 'slider' }, meter, input) };
+    }
+
+    function renderLights(host) {
+      const light = currentLight();
+      selectedLight = light.id;
+      const grid = el('div', { className: 'lights' });
+      data.lights.forEach(l => {
+        const isPending = pending.has(`light:${l.id}`);
+        const toggle = el('button', {
+          className: `toggle${isPending ? ' pending' : ''}`,
+          textContent: !l.available ? '—' : l.on ? 'On' : 'Off',
+          disabled: lost || !l.available || isPending,
+          onclick: () => switchLight(l),
+        });
+        toggle.setAttribute('role', 'switch');
+        toggle.setAttribute('aria-checked', String(l.on));
+        toggle.setAttribute('aria-label', l.name);
+        const name = el('button', {
+          className: 'name',
+          textContent: l.available ? l.name : `${l.name} · offline`,
+          onclick: () => { selectedLight = l.id; render(); },
+        });
+        name.setAttribute('aria-pressed', String(l.id === light.id));
+        name.setAttribute('aria-label', `Show ${l.name} on the readout and intensity control`);
+        grid.append(el('div', { className: `light${l.available ? '' : ' offline'}` }, toggle, name));
+      });
+
+      const { input: lever, node: slot } = slider({
+        id: 'lever',
+        min: 1,
+        max: 100,
+        value: light.on ? light.brightness ?? 100 : 1,
+        disabled: lost || !light.available || !light.dimmable || pending.has(`light:${light.id}`),
+      });
+      lever.setAttribute('aria-label', `${light.name} brightness`);
+      const value = el('span', { className: 'value' });
+      const showValue = () => { value.textContent = !light.available ? '—' : light.on || draggingLever ? `${lever.value}%` : 'Off'; };
+      showValue();
+      lever.addEventListener('input', () => { draggingLever = true; showValue(); });
+      lever.addEventListener('change', () => {
+        draggingLever = false;
+        setBrightness(light, Number(lever.value));
+      });
+      host.replaceChildren(
+        strip('Illumination control', 'var(--gold)'),
+        grid,
+        el('div', { className: 'slider-row' }, el('span', { className: 'label', textContent: light.dimmable ? 'Intensity' : 'Not dimmable' }), slot, value));
+    }
+
+    function blindReading(blind) {
+      const known = blindPositions(blind);
+      if (!known.length) return blind.members.some(m => m.available) ? '—' : 'Offline';
+      if (Math.max(...known) - Math.min(...known) > 2) return 'Mixed';
+      const position = blindPosition(blind);
+      return position === 0 ? 'Closed' : position === 100 ? 'Open' : `${position}%`;
+    }
+
+    // The Blinds page in two rows: on the first, the blinds that have columns
+    // of their own here, followed by their group's; on the second, the rest. Each
+    // column has a name and members, as Home Assistant's groups do.
+    function blindColumns(snapshot) {
+      const rows = [[], []];
+      for (const blind of snapshot.blinds) {
+        // The blinds config.php names, in the order it lists them.
+        const parts = blind.members.filter(m => m.name);
+        if (parts.length) rows[0].push(...parts.map(m => ({ name: m.name, members: [m] })), blind);
+        else rows[1].push(blind);
+      }
+      return rows.filter(row => row.length);
+    }
+
+    // A column is moving if any of its blinds is, whichever column sent it.
+    function blindWaiting(blind) {
+      const ids = blind.members.map(m => m.id);
+      for (const [key, entry] of pending) {
+        if (key.startsWith('blind:') && entry.ids.some(id => ids.includes(id))) return entry;
+      }
+      return null;
+    }
+
+    // A column's next opening and closing: the soonest of any of its blinds.
+    function blindTimes(blind) {
+      const soonest = direction => blind.members
+        .map(m => schedule?.covers?.[m.id]?.[direction])
+        .filter(Boolean)
+        .sort((a, b) => new Date(a.time) - new Date(b.time))[0] ?? null;
+      return { open: soonest('open'), close: soonest('close') };
+    }
+
+    // Within a day, the clock alone; further off, such as Monday's opening
+    // seen on a Friday, the day too.
+    function scheduleText(when) {
+      return when - Date.now() < 86400000 ? clockText(when)
+        : `${when.toLocaleDateString('en-CA', { weekday: 'short' })} ${clockText(when)}`;
+    }
+
+    function timesList(blind) {
+      const times = blindTimes(blind);
+      const list = el('dl', { className: 'times' });
+      for (const [label, verb, next] of [['Open', 'Opens', times.open], ['Close', 'Closes', times.close]]) {
+        const value = next ? scheduleText(new Date(next.time)) : '—';
+        list.append(el('dt', { textContent: label }), el('dd', {
+          textContent: value,
+          title: next ? `${verb} at ${value}, by “${next.by}”` : `No automation ${verb.toLowerCase()} it`,
+        }));
+      }
+      return list;
+    }
+
+    function currentBlind() {
+      const columns = blindColumns(data).flat();
+      return columns.find(b => b.name === selectedBlind) ?? columns[0];
+    }
+
+    function renderBlinds(host) {
+      const shownBlind = currentBlind();
+      const rows = blindColumns(data).map(columns => columns.map(blind => {
+        const waiting = blindWaiting(blind);
+        const off = lost || !blind.members.some(m => m.available);
+        const openButton = el('button', { className: 'cap up', textContent: '▲', disabled: off, onclick: () => moveBlinds([blind], 100) });
+        openButton.setAttribute('aria-label', `Open ${blind.name}`);
+        const closeButton = el('button', { className: 'cap down', textContent: '▼', disabled: off, onclick: () => moveBlinds([blind], 0) });
+        closeButton.setAttribute('aria-label', `Close ${blind.name}`);
+        const { input: lever, node: slot } = slider({
+          min: 0,
+          max: 100,
+          value: waiting ? waiting.position : blindPosition(blind) ?? 0,
+          disabled: off,
+        }, true);
+        slot.classList.toggle('moving', Boolean(waiting));
+        lever.setAttribute('aria-label', `${blind.name} opening`);
+        const reading = el('div', { className: 'reading', textContent: waiting ? 'Moving' : blindReading(blind) });
+        lever.addEventListener('input', () => {
+          draggingLever = true;
+          reading.textContent = `${lever.value}%`;
+          selectedBlind = blind.name;
+          renderReadouts();
+        });
+        lever.addEventListener('change', () => {
+          draggingLever = false;
+          moveBlinds([blind], Number(lever.value));
+        });
+        const name = el('button', { className: 'name', textContent: blind.name });
+        name.setAttribute('aria-pressed', String(blind.name === shownBlind.name));
+        name.setAttribute('aria-label', `Show ${blind.name} on the readout`);
+        return el('div', { className: 'blind', onclick: () => { selectedBlind = blind.name; render(); } },
+          reading, openButton, slot, closeButton, name, ...(schedule ? [timesList(blind)] : []));
+      }));
+      const all = (label, position) => el('button', { className: 'pill', textContent: label, disabled: lost, onclick: () => moveBlinds(data.blinds, position) });
+      host.replaceChildren(
+        strip('Window shielding', 'var(--blue)'),
+        ...rows.map(columns => el('div', { className: 'blinds' }, ...columns)),
+        el('div', { className: 'choice-row' }, all('All open', 100), all('All closed', 0)));
+    }
+
+    function renderClimate(host) {
+      const c = data.climate;
+      const canSet = !lost && c.target !== null && ['heat', 'cool'].includes(c.mode) && !pending.has('target');
+      const shown = draftTarget ?? c.target;
+      const isPending = draftTarget !== null;
+      const down = el('button', { className: 'nudge', textContent: '−', disabled: !canSet || shown <= c.min, onclick: () => nudgeTarget(-1) });
+      down.setAttribute('aria-label', 'Lower the target temperature');
+      const up = el('button', { className: 'nudge', textContent: '+', disabled: !canSet || shown >= c.max, onclick: () => nudgeTarget(1) });
+      up.setAttribute('aria-label', 'Raise the target temperature');
+
+      const choices = el('div', { className: 'choice-row' });
+      HVAC.forEach(([key, name]) => {
+        const waiting = pending.has(`hvac:${key}`);
+        const choice = el('button', {
+          className: `pill${waiting ? ' pending' : ''}`,
+          textContent: name,
+          disabled: lost || waiting || c.mode === 'unavailable',
+          onclick: () => setHvac(key),
+        });
+        choice.style.setProperty('--pill', key === 'heat' ? 'var(--peach)' : key === 'cool' ? 'var(--blue)' : 'var(--rose)');
+        choice.setAttribute('aria-pressed', String(c.mode === key));
+        choices.append(choice);
+      });
+
+      const notes = [];
+      if (c.action) notes.push('System: ', el('strong', { textContent: c.action }));
+      if (c.preset) notes.push(notes.length ? ' · Profile: ' : 'Profile: ', el('strong', { textContent: c.preset }));
+      if (c.mode === 'heat_cool') notes.push(...(notes.length ? [el('br')] : []), 'In heat-and-cool mode, set the range in Home Assistant.');
+      if (c.mode === 'off') notes.push(...(notes.length ? [el('br')] : []), 'The system is off, so there is no target to set.');
+
+      host.replaceChildren(
+        strip('Environmental control', 'var(--peach)'),
+        el('div', { className: 'setpoint' }, down,
+          el('div', { className: `setpoint-value${isPending ? ' pending' : ''}` },
+            el('small', { textContent: 'Target' }), shown === null ? '—' : `${Number(shown).toFixed(1)}°`), up),
+        choices,
+        notes.length ? el('p', { className: 'note' }, ...notes) : '',
+        strip('Interior · 24 hours', 'var(--lilac)', true),
+        CHARTS.climate.node,
+        chartKey([['Interior', 'var(--orange)'], ['Target', 'var(--blue)']]),
+        strip('Humidity · 24 hours', 'var(--blue)', true),
+        CHARTS.humidity.node,
+        chartKey([['Humidity', 'var(--blue)']]));
+      drawChart(CHARTS.climate);
+      drawChart(CHARTS.humidity);
+    }
+
+    function chartKey(entries) {
+      return el('div', { className: 'chart-key' }, ...entries.map(([name, color]) => {
+        const span = el('span', { textContent: name });
+        span.style.setProperty('--key', color);
+        return span;
+      }));
+    }
+
+    const INK = { current: '#ff9900', target: '#99ccff' };
+
+    function drawChart(chart) {
+      const node = chart.node;
+      // Drawn at the panel's ordinary size; under ?fit the viewBox enlarges it.
+      const unit = rootScale();
+      const width = Math.round(node.clientWidth / unit);
+      const height = Math.round(node.clientHeight / unit);
+      const now = Date.now();
+      const live = chart.live();
+      const series = Object.keys(live);
+      const points = (chart.history ?? []).map(p => ({ ...p, time: new Date(p.time).getTime() }));
+      points.push({ time: now, ...live });
+      const key = `${width}×${height}|${JSON.stringify(points.slice(-2).map(p => series.map(name => p[name])))}|${points.length}|${Math.floor(now / 60000)}`;
+      if (!width || node.dataset.key === key) return;
+      node.dataset.key = key;
+      node.setAttribute('aria-label', chart.label);
+
+      const start = now - 86400000;
+      // The reading held when the day began starts the line.
+      const before = points.filter(p => p.time <= start).pop();
+      const shown = [...(before ? [{ ...before, time: start }] : []), ...points.filter(p => p.time > start)];
+      const values = shown.flatMap(p => series.map(name => p[name])).filter(v => v !== null && v !== undefined);
+      if (!chart.history || !values.length) {
+        node.innerHTML = `<svg viewBox="0 0 ${width} ${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" class="chart-text">${chart.history ? 'NO SENSOR DATA' : 'ACCESSING SENSOR LOGS…'}</text></svg>`;
+        return;
+      }
+      const suffix = chart.unit ?? '°';
+      const ink = { ...INK, ...chart.ink };
+      const span = chart.span ?? 3;
+      let low = Math.floor(Math.min(...values) - 0.3);
+      let high = Math.ceil(Math.max(...values) + 0.3);
+      if (high - low < span) { low -= Math.floor((span - (high - low)) / 2); high = low + span; }
+      // No more than six gridlines across, each on a round number.
+      const step = [1, 2, 5, 10, 20].find(step => (high - low) / step <= 6) ?? 50;
+      low = Math.floor(low / step) * step;
+      high = Math.ceil(high / step) * step;
+
+      const top = 12, bottom = height - 22, left = 36, right = width - 14;
+      const x = time => left + (time - start) / 86400000 * (right - left);
+      const y = value => top + (high - value) / (high - low) * (bottom - top);
+
+      const parts = [];
+      for (let hour = Math.ceil(start / 3600000) * 3600000; hour <= now; hour += 3600000) {
+        const at = new Date(hour).getHours();
+        if (at % 3) continue;
+        parts.push(`<line x1="${x(hour)}" x2="${x(hour)}" y1="${top}" y2="${bottom}" class="chart-grid"/>`);
+        if (at % (width < 500 ? 6 : 3) === 0) {
+          parts.push(`<text x="${x(hour)}" y="${height - 6}" text-anchor="middle" class="chart-text">${String(at).padStart(2, '0')}00</text>`);
+        }
+      }
+      for (let value = low; value <= high; value += step) {
+        parts.push(`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" class="chart-grid"/>`);
+        parts.push(`<text x="${left - 6}" y="${y(value) + 4}" text-anchor="end" class="chart-text">${value}${suffix}</text>`);
+      }
+      // Readings are drawn as measured; the target holds until it is changed.
+      const trace = (name, stepped) => {
+        let path = '';
+        let drawing = false;
+        shown.forEach(p => {
+          const value = p[name];
+          if (value === null || value === undefined) { drawing = false; return; }
+          if (!drawing) path += `M${x(p.time)},${y(value)}`;
+          else path += stepped ? `H${x(p.time)}V${y(value)}` : `L${x(p.time)},${y(value)}`;
+          drawing = true;
+        });
+        return `<path d="${path}" fill="none" stroke="${ink[name]}" stroke-width="${name === 'current' ? 2.5 : 2}" stroke-linejoin="round" ${name === 'target' ? 'stroke-dasharray="6 4"' : ''}/>`;
+      };
+      if (series.includes('target')) parts.push(trace('target', true));
+      parts.push(trace('current', false));
+      // The scan line stands at now, with the latest reading marked on it.
+      const latest = live.current ?? [...shown].reverse().find(p => p.current !== null)?.current ?? null;
+      parts.push(`<line x1="${right}" x2="${right}" y1="${top}" y2="${bottom}" stroke="#cc99cc" stroke-width="2" class="scan"/>`);
+      if (latest !== null) parts.push(`<circle cx="${right}" cy="${y(latest)}" r="5" fill="#ffeedd"/>`);
+      node.innerHTML = `<svg viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`;
+    }
+
+    function renderWeather(host) {
+      const w = data.weather;
+      const name = CONDITIONS[w.condition] ?? w.condition;
+      const facts = [['Conditions', name]];
+      if (w.wind !== null) facts.push(['Wind', `${w.wind} ${w.windUnit}`]);
+      const nodes = [
+        strip('Atmospheric sensors', 'var(--lilac)'),
+        el('div', { className: 'conditions' }, ...facts.map(([label, value]) => el('div', {}, el('span', { textContent: label }), value))),
+      ];
+      const tile = (heading, condition, figures, rain) => el('div', { className: 'tile' },
+        el('b', { textContent: heading }),
+        el('div', { className: 'temp', textContent: figures }),
+        el('div', { className: 'sky', textContent: CONDITIONS[condition] ?? condition ?? '' }),
+        el('div', { className: 'rain', textContent: rain === null || rain === undefined ? ' ' : `Precip ${rain}%` }));
+      const degrees = value => value === null || value === undefined ? '—' : Math.round(value) + '°';
+      // Forecasts arrive half an hour apart, so an hour that's over is passed over.
+      const upcoming = hours.filter(hour => new Date(hour.time).getTime() + 3600000 > Date.now());
+      // Readings redraw this, which must not lose the place in the hours.
+      const scrolled = host.querySelector('.tape.hours')?.scrollLeft ?? 0;
+      const hourTape = el('div', { className: 'tape hours' }, ...upcoming.map(hour => {
+        const at = new Date(hour.time).getHours();
+        return tile(`${String(at).padStart(2, '0')}00`, hour.condition, degrees(hour.temperature), hour.rain);
+      }));
+      if (upcoming.length) nodes.push(hourTape);
+
+      if (days && days.length) {
+        nodes.push(el('div', { className: 'tape days' }, ...days.map(day => tile(
+          new Date(day.date).toLocaleDateString('en-CA', { weekday: 'short' }),
+          day.condition, `${degrees(day.high)} / ${degrees(day.low)}`, day.rain))));
+      } else if (!days) nodes.push(el('p', { className: 'note', textContent: 'Receiving long-range forecast…' }));
+      nodes.push(strip('Exterior · 24 hours', 'var(--orange)', true), CHARTS.outdoor.node, chartKey([['Exterior', 'var(--orange)']]));
+      host.replaceChildren(...nodes);
+      hourTape.scrollLeft = scrolled;
+      drawChart(CHARTS.outdoor);
+    }
+
+    function renderPower(host) {
+      const e = data.electricity;
+      const alerts = el('div', { className: 'alerts' });
+      PEAKS.forEach(peak => {
+        const lit = e.peak === peak.key;
+        alerts.append(el('div', { className: `alert ${peak.lamp}${lit ? ' lit' : ''}` },
+          el('div', { className: 'small', textContent: peak.label }),
+          el('div', { className: 'big', textContent: peak.condition })));
+      });
+      host.replaceChildren(strip('Power distribution · rate status', 'var(--orange)'), alerts, ...renderUps());
+    }
+
+    // NUT's status flags: OL on line power, OB on battery, LB low battery,
+    // RB replace battery. The status sensor gives the same in words.
+    function upsFlags(ups) {
+      return (ups?.code ?? '').split(/\s+/);
+    }
+
+    function upsCondition(ups) {
+      const flags = upsFlags(ups);
+      if (!ups || (ups.status === null && ups.code === null)) return ['', 'No signal', 'UPS', false];
+      if (flags.includes('OB')) return ['red', 'On battery', flags.includes('LB') ? 'Low battery' : ups.status ?? 'Mains power lost', true];
+      if (flags.includes('RB')) return ['yellow', 'Replace battery', ups.status ?? 'UPS', true];
+      if (ups.alarms) return ['yellow', ups.alarms, ups.status ?? 'UPS', true];
+      if (flags.includes('OL')) return ['green', 'Mains power', ups.status ?? 'Online', true];
+      return ['yellow', ups.status ?? ups.code, 'UPS', true];
+    }
+
+    function runtimeText(seconds) {
+      if (seconds === null || seconds === undefined || seconds < 0) return '—';
+      const minutes = Math.round(seconds / 60);
+      return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+    }
+
+    function renderUps() {
+      if (data.panels?.ups === false) return [];
+      const ups = data.ups;
+      const [color, big, small, lit] = upsCondition(ups);
+      const number = value => value === null || value === undefined ? '—' : String(Math.round(value));
+      const cells = el('div', { className: 'readouts ups' });
+      [
+        { label: 'Battery', value: ups?.charge, min: 0, max: 100, text: number(ups?.charge), suffix: '%' },
+        { label: 'Runtime', text: runtimeText(ups?.runtime) },
+        { label: 'Load', value: ups?.load, min: 0, max: 100, text: number(ups?.load), suffix: '%' },
+        { label: 'Input', value: ups?.voltage, min: 90, max: 140, text: number(ups?.voltage), suffix: 'V' },
+      ].forEach(spec => {
+        const cell = newReadout();
+        fillReadout(cell, spec);
+        cells.append(cell);
+      });
+      return [
+        strip('Auxiliary power · UPS', 'var(--gold)', true),
+        el('div', { className: `alert ups-status ${color}${lit ? ' lit' : ''}` },
+          el('div', { className: 'small', textContent: small }),
+          el('div', { className: 'big', textContent: big })),
+        cells,
+      ];
+    }
+
+    /* ── COMMS ── */
+    // The 24-hour time a dispatch arrived today, or its date if it came earlier.
+    function dispatchWhen(message) {
+      if (!message) return '—';
+      const when = new Date(message.time);
+      return when.toDateString() === new Date().toDateString()
+        ? clockText(when)
+        : when.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+    }
+
+    // Home Assistant adds each alert to the end of "recent", so the newest come
+    // first here, leaving out the one shown as the latest.
+    function earlierBulletins(news) {
+      return (news.recent ?? []).filter(text => text !== news.text).reverse();
+    }
+
+    function renderComms(host) {
+      const d = data.dispatches;
+      const stamp = (label, message) => el('p', { className: 'note' }, `${label} `, el('strong', { textContent: dispatchWhen(message) }));
+      const briefing = d?.briefing
+        ? [el('p', { className: 'dispatch', textContent: d.briefing.text }), stamp('Received', d.briefing)]
+        : [el('p', { className: 'note', textContent: 'No briefing received' })];
+      const nodes = [strip('Subspace dispatch · morning briefing', 'var(--tan)'), ...briefing,
+        strip('Priority bulletins · news wire', 'var(--orange)', true)];
+      if (d?.news) {
+        nodes.push(el('p', { className: 'dispatch bulletin', textContent: d.news.text }), stamp('Received', d.news));
+        const earlier = earlierBulletins(d.news).slice(0, BULLETINS_EARLIER_MAX);
+        if (earlier.length) {
+          nodes.push(el('ul', { className: 'bulletins' }, ...earlier.map(text => el('li', { textContent: text }))));
+        }
+      } else nodes.push(el('p', { className: 'note', textContent: 'No bulletins received' }));
+      host.replaceChildren(...nodes);
+    }
+
+    /* ── TRICORDER ── */
+    // The alert's colour, its words, and whether it is lit: green on the
+    // charger, gold off it, red alert when the battery runs low.
+    function batteryCondition(phone) {
+      if (!phone || (phone.battery === null && phone.charging === null)) return ['', 'No signal', 'Tricorder', false];
+      if (phone.charging === 'Full') return ['green', 'Fully charged', 'Power cell', true];
+      if (phone.charging === 'Charging') return ['green', 'Charging', 'Power cell', true];
+      if (phone.battery !== null && phone.battery <= BATTERY_LOW) return ['red', 'Power low', 'Power cell', true];
+      return ['yellow', 'On battery', 'Power cell', true];
+    }
+
+    // One bar for each day of the week, today's outlined as it is still being
+    // counted, with its figure above it. Today's bar follows the phone's
+    // latest reading rather than waiting on the week's.
+    function drawBars(chart) {
+      const node = chart.node;
+      // Drawn at the panel's ordinary size; under ?fit the viewBox enlarges it.
+      const unit = rootScale();
+      const width = Math.round(node.clientWidth / unit);
+      const height = Math.round(node.clientHeight / unit);
+      const today = data.phone?.[chart.key];
+      const days = (activity ?? []).map((day, i, all) => ({
+        date: day.date,
+        value: i === all.length - 1 && today != null ? today : day[chart.key],
+      }));
+      const key = `${width}×${height}|${JSON.stringify(days)}`;
+      if (!width || node.dataset.key === key) return;
+      node.dataset.key = key;
+      node.setAttribute('aria-label', `${chart.title.replace(' · ', ', ')} each day for the last week: ` + days.map(day =>
+        `${new Date(`${day.date}T12:00`).toLocaleDateString('en-CA', { weekday: 'long' })} ${day.value === null ? 'none' : chart.figure(chart.value(day.value))}`).join(', '));
+      const values = days.map(day => day.value === null ? null : chart.value(day.value));
+      if (!activity || !values.some(value => value !== null)) {
+        node.innerHTML = `<svg viewBox="0 0 ${width} ${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" class="chart-text">${activity ? 'NO SENSOR DATA' : 'ACCESSING SENSOR LOGS…'}</text></svg>`;
+        return;
+      }
+      // A round top for the scale, with four gridlines under it.
+      const most = Math.max(...values.filter(value => value !== null), 0);
+      const step = [0.5, 1, 2, 2.5, 5].map(f => f * 10 ** Math.floor(Math.log10(Math.max(most, 1) / 4)))
+        .find(step => step * 4 >= most) ?? most / 4;
+      const high = step * 4 || 4;
+      const top = 20, bottom = height - 22, left = 40, right = width - 14;
+      const y = value => bottom - value / high * (bottom - top);
+      const slot = (right - left) / days.length;
+      const parts = [];
+      for (let line = 0; line <= 4; line++) {
+        const value = step * line;
+        parts.push(`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" class="chart-grid"/>`);
+        parts.push(`<text x="${left - 6}" y="${y(value) + 4}" text-anchor="end" class="chart-text">${(chart.axis ?? chart.figure)(value).replace(/\.0$/, '')}</text>`);
+      }
+      days.forEach((day, i) => {
+        const x = left + slot * i;
+        const isToday = i === days.length - 1;
+        const name = isToday ? 'TODAY' : new Date(`${day.date}T12:00`).toLocaleDateString('en-CA', { weekday: 'short' }).toUpperCase();
+        parts.push(`<text x="${x + slot / 2}" y="${height - 6}" text-anchor="middle" class="chart-text">${name}</text>`);
+        const value = values[i];
+        if (value === null) return;
+        // A pill rounded at the top, standing on the baseline.
+        const barWidth = Math.min(slot * 0.6, 44);
+        const barX = x + (slot - barWidth) / 2;
+        const barHeight = Math.max(bottom - y(value), 1);
+        const radius = Math.min(barWidth / 2, barHeight, 10);
+        const path = `M${barX},${bottom}V${bottom - barHeight + radius}Q${barX},${bottom - barHeight} ${barX + radius},${bottom - barHeight}`
+          + `H${barX + barWidth - radius}Q${barX + barWidth},${bottom - barHeight} ${barX + barWidth},${bottom - barHeight + radius}V${bottom}Z`;
+        parts.push(isToday
+          ? `<path d="${path}" stroke="${chart.color}" class="bar-today"/>`
+          : `<path d="${path}" fill="${chart.color}"/>`);
+        parts.push(`<text x="${x + slot / 2}" y="${bottom - barHeight - 5}" text-anchor="middle" fill="${isToday ? '#ffeedd' : chart.color}" class="bar-figure">${chart.figure(value)}</text>`);
+      });
+      node.innerHTML = `<svg viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`;
+    }
+
+    // "20:07", or "Dec 8 20:07" for a report from an earlier day.
+    function reportedWhen(time) {
+      if (!time) return '—';
+      const when = new Date(time);
+      return when.toDateString() === new Date().toDateString()
+        ? clockText(when)
+        : `${when.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} ${clockText(when)}`;
+    }
+
+    function renderTricorder(host) {
+      const phone = data.phone;
+      const [color, big, small, lit] = batteryCondition(phone);
+      host.replaceChildren(
+        strip('Tricorder · phone power cell', 'var(--green)'),
+        el('div', { className: `alert ups-status ${color}${lit ? ' lit' : ''}` },
+          el('div', { className: 'small', textContent: small }),
+          el('div', { className: 'big', textContent: big })),
+        el('p', { className: 'note' }, 'Last telemetry ', el('strong', { textContent: reportedWhen(phone?.updated) })),
+        ...WALK_CHARTS.flatMap(chart => [
+          strip(`${chart.title} · 7 days`, chart.color, true),
+          chart.node,
+        ]));
+      WALK_CHARTS.forEach(drawBars);
+    }
+
+    // Readings can be old in an outage, so a date that's gone by is passed over.
+    function renderPickup(host) {
+      if (data.panels?.pickups === false) {
+        host.replaceChildren();
+        return;
+      }
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const pickup = (data.pickups ?? []).find(({ date }) => date >= today);
+      const heading = strip('Waste reclamation schedule', 'var(--violet)');
+      if (!pickup) {
+        host.replaceChildren(heading, el('p', { className: 'note', textContent: 'No collection scheduled' }));
+        return;
+      }
+      const day = new Date(`${pickup.date}T12:00`);
+      const when = pickup.date === today ? 'Today' : day.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
+      const key = `${when}|${pickup.items}`;
+      if (host.querySelector('.pickups')?.dataset.key === key) return;
+      const row = el('div', { className: 'pickups' }, ...pickup.items.map(item => {
+        const [name, color] = PICKUP_ITEMS[item] ?? [item, 'var(--peach)'];
+        const pill = el('div', { className: 'pill', textContent: name });
+        pill.style.setProperty('--pill', color);
+        return pill;
+      }));
+      row.dataset.key = key;
+      host.replaceChildren(heading, row, el('p', { className: 'note' }, 'Next collection: ', el('strong', { textContent: when })));
+    }
+
+    function renderControls() {
+      const host = $('controls');
+      if (!data) {
+        host.replaceChildren(el('p', { className: 'note', textContent: lost ? 'No sensor data received.' : 'Awaiting first sensor sweep…' }));
+        return;
+      }
+      if (draggingLever) return;
+      // Readings redraw these controls, which must not lose keyboard focus.
+      const active = host.contains(document.activeElement) ? document.activeElement : null;
+      const focusKey = active && (active.getAttribute('aria-label') || active.id || active.textContent);
+      [renderLights, renderClimate, renderWeather, renderPower, renderBlinds, renderPickup, renderComms, renderTricorder][mode](host);
+      if (focusKey) {
+        [...host.querySelectorAll('button, input')]
+          .find(node => (node.getAttribute('aria-label') || node.id || node.textContent) === focusKey)
+          ?.focus();
+      }
+    }
+
+    function renderStatus() {
+      const time = lastUpdate ? lastUpdate.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : null;
+      let text;
+      if (lost) text = `Link lost: ${lostMessage}${time ? ` · last data ${time}` : ''}`;
+      else if (fault) text = fault;
+      else if (time) text = `All systems nominal · sweep ${time}${DEMO ? ' · simulation' : ''}`;
+      else text = 'Initializing…';
+      $('status').textContent = text;
+    }
+
+    // The modes by the part of config.php each needs; api.php says which are
+    // set up, and the others' buttons are hidden. Time needs nothing.
+    const MODE_PANELS = { 0: 'lights', 1: 'climate', 2: 'weather', 3: 'electricity', 4: 'blinds', [COMMS_MODE]: 'dispatches', [TRICORDER_MODE]: 'phone' };
+    const modeShown = i => data?.panels?.[MODE_PANELS[i]] !== false;
+
+    function renderModes() {
+      const host = $('modes');
+      if (!modeShown(mode)) mode = MODES.findIndex((_, i) => modeShown(i));
+      if (!host.children.length) {
+        MODES.forEach((m, i) => {
+          const button = el('button', { className: 'mode-btn', onclick: () => setMode(i) },
+            el('span', { className: 'num', textContent: String(i + 1).padStart(2, '0') }), m.name);
+          button.style.setProperty('--mode-color', m.color);
+          host.append(button);
+        });
+        host.append(el('div', { className: 'filler short' }), el('div', { className: 'filler' }));
+      }
+      [...host.querySelectorAll('.mode-btn')].forEach((button, i) => {
+        button.hidden = !modeShown(i);
+        button.setAttribute('aria-pressed', String(i === mode));
+      });
+    }
+
+    function renderHeader() {
+      const now = new Date();
+      $('stardate').textContent = `Stardate ${stardate(now)} · ${now.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+    }
+
+    function render() {
+      $('frame').classList.toggle('lost', lost);
+      $('frame').classList.toggle('clocks', mode === TIME_MODE);
+      renderModes();
+      renderHeader();
+      renderReadouts();
+      renderControls();
+      renderStatus();
+    }
+
+    function setMode(next) {
+      mode = next;
+      draggingLever = false;
+      try { localStorage.setItem('lcars-mode', String(mode)); } catch (e) { /* see above */ }
+      render();
+      if (mode === 2 && !days) refreshForecast();
+      for (const [name, chart] of Object.entries(CHARTS)) if (mode === chart.mode && !chart.history) refreshHistory(name);
+      if (mode === TRICORDER_MODE && !activity) refreshActivity();
+    }
+
+    /* ── READINGS ── */
+    let refreshing = false;
+    async function refresh() {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const response = await call(API, { cache: 'no-store' });
+        const reply = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(reply.error || 'Home Assistant did not answer');
+        // Which times count depends on whether each blind is open or closed.
+        const ends = blinds => JSON.stringify(blinds?.map(b => b.members.map(m => m.position === 0 || m.position === 100 ? m.position : null)));
+        if (data && ends(data.blinds) !== ends(reply.blinds)) refreshSchedule();
+        // The UPS taking over is worth hearing, and so is mains power returning.
+        const wasOnBattery = data && upsFlags(data.ups).includes('OB');
+        const onBattery = upsFlags(reply.ups).includes('OB');
+        if (data && onBattery !== wasOnBattery) playSound(onBattery ? 'fault' : 'confirm');
+        data = reply;
+        lost = false;
+        lastUpdate = new Date();
+        settlePending();
+        if (targetTimer === null && !pending.has('target')) draftTarget = null;
+      } catch (error) {
+        if (!lost) playSound('fault');
+        lost = true;
+        lostMessage = error.message === 'Failed to fetch' ? 'the panel cannot reach its script' : error.message;
+      } finally {
+        refreshing = false;
+        render();
+      }
+    }
+
+    async function refreshForecast() {
+      try {
+        const response = await call(`${API}?forecast=1`, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        ({ days, hours } = await response.json());
+      } catch (e) {
+        days = days ?? [];
+      }
+      if (mode === 2) renderControls();
+    }
+
+    // Fetched again a minute after the next opening or closing, so that a time
+    // never stays up once it has passed.
+    async function refreshSchedule() {
+      try {
+        const response = await call(`${API}?schedule=1`, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        schedule = await response.json();
+      } catch (e) {
+        // Keep the last timetable: the times show only once there is one.
+      }
+      const soonest = Math.min(...Object.values(schedule?.covers ?? {}).flatMap(c => [c.open, c.close])
+        .filter(Boolean).map(next => new Date(next.time) - Date.now()));
+      clearTimeout(scheduleTimer);
+      scheduleTimer = setTimeout(refreshSchedule, Math.max(Math.min(soonest + 60000, SCHEDULE_MS), 60000));
+      if (mode === 4 && data) renderControls();
+    }
+
+    async function refreshHistory(name) {
+      const chart = CHARTS[name];
+      try {
+        const response = await call(`${API}?history=${name}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        chart.history = (await response.json()).points;
+      } catch (e) {
+        chart.history = chart.history ?? [];
+      }
+      if (mode === chart.mode && data) renderControls();
+    }
+    const refreshHistories = () => Object.keys(CHARTS).forEach(refreshHistory);
+
+    async function refreshActivity() {
+      try {
+        const response = await call(`${API}?activity=1`, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        activity = (await response.json()).days;
+      } catch (e) {
+        activity = activity ?? [];
+      }
+      if (mode === TRICORDER_MODE && data) renderControls();
+    }
+
+    // Redraws whichever charts the station on show has.
+    function drawCharts() {
+      if (!data) return;
+      Object.values(CHARTS).filter(chart => chart.mode === mode).forEach(drawChart);
+      if (mode === TRICORDER_MODE) WALK_CHARTS.forEach(drawBars);
+    }
+
+    /* ── DEMO ──
+       Made-up readings in the shape api.php gives, which answer the panel's
+       commands as Home Assistant would, so the page can be tried anywhere. */
+    function makeDemo() {
+      const at = (hoursFromNow) => new Date(Date.now() + hoursFromNow * 3600000).toISOString();
+      const tomorrow = new Date(Date.now() + 86400000);
+      const dateOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const light = (id, name, on, brightness, dimmable = true, available = true) => ({ id, name, available, on, dimmable, brightness: on ? brightness : null });
+      const blind = (name, ...positions) => ({ name, members: positions.map((position, i) => ({ id: `cover.${name.toLowerCase().replace(/ /g, '_')}_${i}`, available: true, position })) });
+      return {
+        state: {
+          lights: [
+            light('light.living_room', 'Living Room', true, 70),
+            light('light.den', 'Den', false, null),
+            { id: 'switch.kitchen_light', name: 'Kitchen', available: true, on: true, dimmable: false, brightness: 100 },
+            light('light.bedroom', 'Bedroom', false, null),
+            light('light.reading_lamp', 'Reading Lamp', true, 35),
+            light('light.front_door', 'Front Door', false, null, true, false),
+            light('light.hallway', 'Hallway', false, null),
+            light('light.dining_table', 'Dining Table', true, 100),
+          ],
+          blinds: [{ name: 'Living Room', members: [['Left', 100], ['Middle', 100], ['Right', 60]].map(([side, position]) => ({ id: `cover.living_room_${side.toLowerCase()}`, name: `Living Room ${side}`, available: true, position })) }, blind('Bedroom', 0), blind('Kitchen', 40), blind('Study', 100), blind('Spare Room', 75)],
+          climate: { mode: 'heat', action: 'heating', current: 20.6, target: 21.5, humidity: 38, preset: 'home', min: 15, max: 26 },
+          weather: { condition: 'partlycloudy', temperature: 6.4, unit: '°C', humidity: 71, pressure: 1016, wind: 14, windUnit: 'km/h' },
+          electricity: { peak: 'mid', price: 15.7, unit: '¢/kWh' },
+          ups: { status: 'Online', code: 'OL', charge: 100, runtime: 5952, load: 5, voltage: 121, alarms: null },
+          dispatches: {
+            briefing: {
+              text: 'Good morning. Today will be partly cloudy, with a high of 9 degrees and a low of 1. The best time for a walk is around 2 PM; a warm coat will do. Sunrise is at 7:38 AM and sunset is at 4:40 PM. Tomorrow is garbage and green bin day.',
+              time: new Date(new Date().setHours(7, 0, 6, 0)).toISOString(),
+            },
+            news: {
+              text: 'The central bank has cut its key interest rate by half a percentage point, its largest cut in five years.',
+              time: at(-1.5),
+              recent: [
+                'A magnitude 7.8 earthquake has struck off the coast of Japan, and a tsunami warning is in effect.',
+                'The central bank has cut its key interest rate by half a percentage point, its largest cut in five years.',
+              ],
+            },
+          },
+          phone: { battery: 64, charging: 'Not Charging', storage: 59.8, steps: 6420, distance: 4610, floors: 12, updated: at(-0.2) },
+          pickups: [{ date: dateOf(tomorrow), items: ['Garbage', 'GreenBin'] }],
+          sun: { rising: at(15.2), setting: at(3.4), height: 18.5, bearing: 214 },
+        },
+        targets: new Map(), // blinds on their way
+      };
+    }
+    const demo = DEMO ? makeDemo() : null;
+
+    function demoReply(body, status = 200) {
+      return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    }
+
+    function demoHistory(name) {
+      const points = [];
+      for (let i = 48; i > 0; i--) {
+        const time = Date.now() - i * 1800000;
+        const hour = new Date(time).getHours() + new Date(time).getMinutes() / 60;
+        if (name === 'climate') {
+          const target = hour >= 6 && hour < 22 ? 21.5 : 18;
+          points.push({ time: new Date(time).toISOString(), current: +(target - 0.6 + 0.5 * Math.sin(i * 1.3)).toFixed(1), target });
+        } else if (name === 'humidity') {
+          points.push({ time: new Date(time).toISOString(), current: Math.round(40 + 3 * Math.sin(hour / 24 * Math.PI * 2) + (i % 7 === 0 ? 6 : 0)) });
+        } else {
+          points.push({ time: new Date(time).toISOString(), current: +(4 + 4 * Math.sin((hour - 9) / 24 * Math.PI * 2)).toFixed(1) });
+        }
+      }
+      return { points };
+    }
+
+    function demoActivity() {
+      const walks = [[7137, 5388, 11], [7422, 5830, 8], [12401, 9096, 16], [911, 670, 10], [1112, 817, 13], [5747, 3692, 10]];
+      const days = walks.map(([steps, distance, floors], i) => {
+        const day = new Date(Date.now() - (walks.length - i) * 86400000);
+        return { date: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`, steps, distance, floors };
+      });
+      const p = demo.state.phone;
+      const now = new Date();
+      days.push({ date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, steps: p.steps, distance: p.distance, floors: p.floors });
+      return { days };
+    }
+
+    function demoForecast() {
+      const days = [];
+      const skies = ['partlycloudy', 'rainy', 'cloudy', 'sunny', 'snowy-rainy', 'sunny'];
+      for (let i = 0; i < 6; i++) {
+        const day = new Date(Date.now() + i * 86400000);
+        days.push({ date: day.toISOString(), condition: skies[i], high: 9 - i, low: 1 - i / 2, rain: [10, 80, 40, 0, 60, 5][i] });
+      }
+      const hours = [];
+      for (let i = 0; i < 24; i++) {
+        const time = new Date(Math.floor(Date.now() / 3600000) * 3600000 + i * 3600000);
+        hours.push({ time: time.toISOString(), condition: i < 5 ? 'partlycloudy' : i < 12 ? 'clear-night' : 'cloudy', temperature: 6 - i / 4, rain: i > 14 ? 30 : 0 });
+      }
+      return { days, hours };
+    }
+
+    // Every blind opens at 08:00 and closes at 16:30, the living room's at 17:00.
+    function demoSchedule() {
+      const next = (hours, minutes) => {
+        const at = new Date();
+        at.setHours(hours, minutes, 0, 0);
+        if (at <= Date.now()) at.setDate(at.getDate() + 1);
+        return { time: at.toISOString(), by: 'Simulation' };
+      };
+      const covers = {};
+      for (const b of demo.state.blinds) for (const m of b.members) {
+        covers[m.id] = { open: next(8, 0), close: m.name ? next(17, 0) : next(16, 30) };
+      }
+      return { covers };
+    }
+
+    async function demoAnswer(url, options = {}) {
+      await new Promise(resolve => setTimeout(resolve, 120));
+      const s = demo.state;
+      if (options.method === 'POST') {
+        const request = JSON.parse(options.body);
+        setTimeout(() => {
+          if (request.action === 'light') {
+            const l = s.lights.find(l => l.id === request.id);
+            l.on = request.on;
+            l.brightness = request.on ? (l.dimmable ? request.brightness ?? l.brightness ?? 100 : 100) : null;
+          } else if (request.action === 'blinds') {
+            request.ids.forEach(id => demo.targets.set(id, request.position));
+          } else if (request.action === 'thermostat_target') {
+            s.climate.target = request.temperature;
+          } else if (request.action === 'thermostat_mode') {
+            s.climate.mode = request.mode;
+            s.climate.action = request.mode === 'off' ? 'off' : request.mode === 'heat' ? 'heating' : 'cooling';
+          }
+        }, 500);
+        return demoReply({ ok: true });
+      }
+      if (url.includes('forecast=1')) return demoReply(demoForecast());
+      if (url.includes('schedule=1')) return demoReply(demoSchedule());
+      if (url.includes('activity=1')) return demoReply(demoActivity());
+      const history = url.match(/history=(\w+)/);
+      if (history) return demoReply(demoHistory(history[1]));
+      // Blinds travel a step each reading; the room drifts toward its target.
+      for (const b of s.blinds) for (const m of b.members) {
+        if (!demo.targets.has(m.id)) continue;
+        const goal = demo.targets.get(m.id);
+        m.position += Math.sign(goal - m.position) * Math.min(25, Math.abs(goal - m.position));
+        if (m.position === goal) demo.targets.delete(m.id);
+      }
+      if (['heat', 'cool'].includes(s.climate.mode)) {
+        s.climate.current = +(s.climate.current + (s.climate.target - s.climate.current) * 0.05).toFixed(2);
+      }
+      return demoReply(structuredClone(s));
+    }
+
+    /* ── START ── */
+    // With ?fit in the address, the panel is enlarged to fill the window's
+    // width, for a screen of its own. Every size in the stylesheet is in rem,
+    // so raising the root font size lays the whole panel out larger, with no
+    // transform: text stays sharp and taps land where they look. The page is
+    // 60rem wide at most, so the root size that fills the window is its width
+    // over 60. Phones and ordinary visits are unchanged.
+    const FIT = PARAMS.has('fit');
+    const PAGE_REMS = 60; // .page's max-width
+    const BASE_FONT = 16;
+    function rootScale() {
+      return parseFloat(getComputedStyle(document.documentElement).fontSize) / BASE_FONT || 1;
+    }
+    function fitPage() {
+      // The width without the scrollbar, so the page never overflows sideways.
+      const size = Math.max(BASE_FONT, document.documentElement.clientWidth / PAGE_REMS);
+      const next = `${size}px`;
+      if (document.documentElement.style.fontSize === next) return;
+      document.documentElement.style.fontSize = next;
+      drawCharts();
+    }
+
+    // Watching the page rather than the window also catches a scrollbar
+    // appearing once the enlarged panel is taller than the screen.
+    if (FIT) {
+      fitPage();
+      new ResizeObserver(fitPage).observe(document.documentElement);
+    }
+    render();
+    refresh();
+    refreshForecast();
+    refreshSchedule();
+    refreshHistories();
+    refreshActivity();
+    setInterval(refreshHistories, HISTORY_MS);
+    setInterval(refreshActivity, HISTORY_MS);
+    window.addEventListener('resize', drawCharts);
+    setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+    setInterval(refreshForecast, FORECAST_MS);
+
+    // A screen left open, on a wall or in a Home Assistant dashboard, can keep
+    // showing a saved copy of this page after a deploy. So the page asks
+    // whether the server's copy is newer than its own, and reloads if it is;
+    // it tries once for each new version, so a browser that still serves the
+    // old copy doesn't reload over and over.
+    const PAGE_CHECK_MS = 5 * 60 * 1000;
+    async function checkForNewPage() {
+      if (DEMO) return;
+      try {
+        const response = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+        const served = Date.parse(response.headers.get('Last-Modified'));
+        const mine = Date.parse(document.lastModified);
+        if (!response.ok || !served || !mine || served <= mine + 1000) return;
+        const tried = sessionStorage.getItem('lcars-reloaded-for');
+        if (tried === String(served)) return;
+        sessionStorage.setItem('lcars-reloaded-for', String(served));
+        location.reload();
+      } catch (e) {
+        // Offline, or no session storage: try again later.
+      }
+    }
+    checkForNewPage();
+    setInterval(checkForNewPage, PAGE_CHECK_MS);
+    setInterval(() => {
+      if (document.hidden) return;
+      renderHeader();
+      if (mode === TIME_MODE) renderReadouts();
+    }, 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  </script>
+</body>
+
+</html>

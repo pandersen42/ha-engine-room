@@ -1,0 +1,2355 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Household Engine Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Share+Tech+Mono&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      --brass: #b5813a;
+      --brass-light: #e0aa55;
+      --brass-dark: #7a5220;
+      --copper: #c4622d;
+      --copper-light: #e8855a;
+      --iron: #3a3530;
+      --iron-light: #5a524a;
+      --iron-dark: #1e1a16;
+      --well: #0f0b06;
+      --parchment: #f0e0c0;
+      --parchment-dim: #c8b48a;
+      --glow: rgba(181, 129, 58, 0.55);
+      --lamp-red: #ff3a1a;
+      --lamp-yellow: #ffd91a;
+      --lamp-green: #3bd47f;
+      --lamp-blue: #3a8cff;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--iron-dark);
+      color: var(--parchment);
+      font-family: 'IM Fell English', serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── BACKGROUND ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(181, 129, 58, 0.12) 0%, transparent 70%),
+        repeating-linear-gradient(0deg, transparent, transparent 2px,
+          rgba(0, 0, 0, 0.18) 2px, rgba(0, 0, 0, 0.18) 3px);
+      pointer-events: none;
+    }
+
+    .gear {
+      position: fixed;
+      border-radius: 50%;
+      border: 4px solid var(--brass-dark);
+      opacity: 0.12;
+      animation: spin linear infinite;
+    }
+
+    .gear::before {
+      content: '';
+      position: absolute;
+      inset: -14px;
+      border-radius: 50%;
+      border: 10px dashed var(--brass-dark);
+    }
+
+    .gear-1 {
+      width: 220px;
+      height: 220px;
+      top: -60px;
+      left: -60px;
+      animation-duration: 40s;
+    }
+
+    .gear-2 {
+      width: 180px;
+      height: 180px;
+      bottom: -40px;
+      right: -40px;
+      animation-duration: 35s;
+      animation-direction: reverse;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* ── CONSOLE ── */
+    .page {
+      position: relative;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 24px 16px 32px;
+    }
+
+    /* The painted plates stretch by their edges; the numbers are measured on
+       the images (see tools/art/NOTES.md). */
+    .console {
+      position: relative;
+      padding: 8px 10px;
+      border: clamp(20px, 6vw, 44px) solid transparent;
+      border-image: url(images/console-plate.webp) 110 fill / clamp(20px, 6vw, 44px) stretch;
+      border-radius: 14px;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.7);
+    }
+
+    .well {
+      position: relative;
+      border: 14px solid transparent;
+      border-image: url(images/inner-plate.webp) 72 / 14px stretch;
+      background: url(images/inner-plate-iron.webp) center / cover padding-box;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--brass-light);
+      outline-offset: 2px;
+    }
+
+    /* ── MODE LAMPS ── */
+    /* Three to a row, as six columns two wide, so that the last row's two can
+       sit in the middle. */
+    .modes {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      padding: 4px 6px;
+      margin-bottom: 20px;
+    }
+
+    .mode-btn[hidden] {
+      display: none;
+    }
+
+    .mode-btn {
+      grid-column: span 2;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 4px 2px;
+    }
+
+    .mode-btn:nth-child(7) {
+      grid-column: 2 / span 2;
+    }
+
+    /* A painted lamp: its lit picture fades in over its unlit one. */
+    .lamp {
+      position: relative;
+      display: block;
+      width: 26px;
+      height: 26px;
+      background: var(--lamp-off) center / contain no-repeat;
+      transition: filter 0.3s;
+    }
+
+    .lamp::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--lamp-on) center / contain no-repeat;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .lamp.lit::after {
+      opacity: 1;
+    }
+
+    .level-lamp.lit::after {
+      opacity: var(--lamp-level);
+    }
+
+    .lamp.lit {
+      filter: drop-shadow(0 0 5px var(--lamp-glow));
+    }
+
+    .mode-btn .lamp {
+      --lamp-off: url(images/lamp-red-off.webp);
+      --lamp-on: url(images/lamp-red-on.webp);
+      --lamp-glow: var(--lamp-red);
+    }
+
+    /* Three-part stretch: the rivet ends stay their size, the middle widens. */
+    .mode-name,
+    .plaque,
+    .choice {
+      font-family: 'Share Tech Mono', monospace;
+      text-transform: uppercase;
+      color: #2a1a08;
+      text-shadow: 0 1px 0 rgba(255, 236, 180, 0.55);
+      border-style: solid;
+      border-color: transparent;
+      border-image: url(images/plate-button.webp) 0 84 fill / 0 var(--plate-end) stretch;
+    }
+
+    .choice[aria-pressed="true"],
+    .choice:active:not(:disabled) {
+      border-image-source: url(images/plate-button-down.webp);
+      color: #ffdf98;
+      text-shadow: 0 0 8px rgba(255, 192, 46, 0.8);
+    }
+
+    /* A name on a plate of its own, as tall as its text needs. */
+    .plaque {
+      --plate-end: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 4px 0 7px; /* the plate's lower edge is its thick one */
+      border-width: 0 var(--plate-end);
+      font-size: 0.62rem;
+      line-height: 1.2;
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
+
+    /* A plate only as wide as its text, in the middle of its row. */
+    .plaque.fit {
+      width: fit-content;
+      max-width: 100%;
+      margin-left: auto;
+      margin-right: auto;
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .mode-name {
+      --plate-end: 16px;
+      display: flex;
+      justify-content: center;
+      border-width: 0 var(--plate-end);
+      font-size: 0.62rem;
+      line-height: 28px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      width: 100%;
+      max-width: 136px;
+      text-align: center;
+    }
+
+    /* ── GAUGES ── */
+    .gauges {
+      display: flex;
+      justify-content: center;
+      gap: clamp(8px, 3vw, 26px);
+      margin-bottom: 20px;
+      transition: opacity 0.3s;
+    }
+
+    .gauge {
+      flex: 0 1 170px;
+      min-width: 0;
+      text-align: center;
+    }
+
+    /* The painted gauge: the positions below are measured on the images
+       (see tools/art/NOTES.md). */
+    .gauge-dial {
+      position: relative;
+      aspect-ratio: 512 / 507;
+      container-type: inline-size;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.65));
+    }
+
+    .gauge-face {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .gauge-value {
+      position: absolute;
+      left: 36%;
+      width: 28%;
+      top: 71.6%;
+      height: 9.1%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 8cqw;
+      line-height: 1;
+      white-space: nowrap;
+      color: var(--brass-light);
+      text-shadow: 0 0 5px var(--glow);
+    }
+
+    /* The shadow stays on this mount, so it keeps falling down and right as
+       the needle turns. */
+    .needle-mount {
+      position: absolute;
+      inset: 0;
+      filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.8));
+    }
+
+    .gauge-needle {
+      position: absolute;
+      left: 50.1%;
+      top: 50.05%;
+      width: 6.05%;
+      transform-origin: 0 0;
+      transition: transform 0.6s cubic-bezier(0.25, 0.9, 0.35, 1.1);
+    }
+
+    /* A clock's hands step with the time, with no sweep to overshoot. They turn
+       on the clock face's own centre, measured on the painting. */
+    .gauge-needle.clock-hand {
+      left: 50.05%;
+      top: 49.1%;
+      width: 6.1%;
+      transition: none;
+    }
+
+    .gauge-glass {
+      position: absolute;
+      left: 50.1%;
+      top: 50.05%;
+      width: 111.8%;
+      max-width: none;
+      transform: translate(-51.33%, -46.93%);
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    .gauge-label {
+      margin: 8px auto 0;
+      max-width: 160px;
+    }
+
+    /* ── BOTTOM PLATE ── */
+    .plate {
+      padding: 18px 20px;
+    }
+
+    /* The painted push button: its pressed picture swaps in, with the symbol
+       set on the dome. */
+    .nudge {
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+      background: url(images/push-button.webp) center / contain no-repeat;
+      color: #2a1a08;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 1.5rem;
+      line-height: 1;
+      text-shadow: 0 1px 0 rgba(255, 236, 180, 0.6);
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.7));
+      transition: filter 0.15s;
+    }
+
+    .nudge:hover:not(:disabled) {
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.7)) brightness(1.1);
+    }
+
+    .nudge:active:not(:disabled) {
+      background-image: url(images/push-button-down.webp);
+      padding-top: 2px;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+    }
+
+    .nudge:disabled {
+      filter: grayscale(0.75) brightness(0.5);
+    }
+
+    /* ── LIGHT SWITCHES ── */
+    .switches {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px 8px;
+    }
+
+    .switch-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 2px;
+      min-width: 0;
+    }
+
+    /* The painted switch: a tall strip of its five positions, on at the top
+       and off at the bottom, of which the page shows one. A throw steps through
+       them. See makeSwitchStrip.swift. */
+    .toggle {
+      position: relative;
+      width: 38px;
+      height: 95px; /* whole pixels, so that each position lands exactly on the strip */
+      background: url(images/lamp-switch.webp?v=5) 0 100% / 100% 500% no-repeat;
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.7));
+    }
+
+    .toggle[aria-checked="true"] {
+      background-position-y: 0;
+    }
+
+    .toggle.thrown[aria-checked="true"] {
+      animation: switch-on 240ms steps(5, jump-none) backwards;
+    }
+
+    .toggle.thrown[aria-checked="false"] {
+      animation: switch-off 240ms steps(5, jump-none) backwards;
+    }
+
+    @keyframes switch-on {
+      from {
+        background-position-y: 100%;
+      }
+
+      to {
+        background-position-y: 0;
+      }
+    }
+
+    @keyframes switch-off {
+      from {
+        background-position-y: 0;
+      }
+
+      to {
+        background-position-y: 100%;
+      }
+    }
+
+    /* A wider target than the switch looks, for fingers. */
+    .toggle::before {
+      content: '';
+      position: absolute;
+      inset: -4px -6px;
+    }
+
+    /* Offline or no connection. One waiting on Home Assistant keeps its look, and its lamp shows the wait. */
+    .toggle:disabled:not(.pending) {
+      filter: grayscale(0.6) brightness(0.5);
+    }
+
+    /* As with the instrument lamps above, a lit lamp marks the one chosen:
+       green, or blue while waiting on Home Assistant. */
+    .switch-name {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      width: 100%;
+    }
+
+    .switch-name .plaque {
+      flex: 1;
+      width: 100%;
+      max-width: 170px;
+    }
+
+    .switch-name .lamp {
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+      --lamp-off: url(images/lamp-green-off.webp);
+      --lamp-on: url(images/lamp-green-on.webp);
+      --lamp-glow: var(--lamp-green);
+    }
+
+    .switch-name .lamp.waiting {
+      --lamp-off: url(images/lamp-blue-off.webp);
+      --lamp-on: url(images/lamp-blue-on.webp);
+      --lamp-glow: var(--lamp-blue);
+    }
+
+    .lever-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(181, 129, 58, 0.25);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: var(--parchment-dim);
+    }
+
+    /* The painted track sits behind the input, which is inset so that the
+       handle's travel stops at the ends of the slot. */
+    .lever-lamp {
+      flex-shrink: 0;
+    }
+
+    .lever-slot {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 44px;
+      padding: 0 18px;
+    }
+
+    .lever-slot::before {
+      content: '';
+      position: absolute;
+      inset: 4px 0;
+      border-style: solid;
+      border-color: transparent;
+      border-width: 0 30px;
+      border-image: url(images/lever-track.webp) 0 110 fill / 0 30px stretch;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+    }
+
+    .lever-slot:has(input:disabled) {
+      filter: grayscale(0.6) brightness(0.55);
+    }
+
+    input[type="range"] {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 44px;
+      background: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 44px;
+      background: none;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 44px;
+      background: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 40px;
+      margin-top: 2px;
+      border: none;
+      background: url(images/lever-handle.webp) center / contain no-repeat;
+      filter: drop-shadow(1px 3px 2px rgba(0, 0, 0, 0.7));
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 40px;
+      border: none;
+      border-radius: 0;
+      background: url(images/lever-handle.webp) center / contain no-repeat;
+    }
+
+    /* ── BLINDS ── */
+    .blinds {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .blind {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--parchment-dim);
+    }
+
+    .blind .nudge {
+      width: 46px;
+      height: 46px;
+      font-size: 1rem;
+    }
+
+    /* The lever, turned to stand upright: fully up is fully open. */
+    .blind-slot {
+      width: 44px;
+      height: 190px;
+      border-style: solid;
+      border-color: transparent;
+      border-width: 30px 0;
+      border-image: url(images/lever-track-vertical.webp) 110 0 fill / 30px 0 stretch;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+    }
+
+    .blind-slot:has(input:disabled) {
+      filter: grayscale(0.6) brightness(0.55);
+    }
+
+    .blind-slot input[type="range"] {
+      width: 44px;
+      height: 100%;
+      writing-mode: vertical-lr;
+      direction: rtl;
+      touch-action: none; /* a drag here moves the blind, not the page */
+    }
+
+    .blind-slot input[type="range"]::-webkit-slider-runnable-track {
+      width: 44px;
+      height: 100%;
+    }
+
+    .blind-slot input[type="range"]::-moz-range-track {
+      width: 44px;
+      height: 100%;
+    }
+
+    .blind-slot input[type="range"]::-webkit-slider-thumb {
+      width: 40px;
+      height: 22px;
+      margin: 0 0 0 2px;
+      background-image: url(images/lever-handle-vertical.webp);
+    }
+
+    .blind-slot input[type="range"]::-moz-range-thumb {
+      width: 40px;
+      height: 22px;
+      background-image: url(images/lever-handle-vertical.webp);
+    }
+
+    .blind .lamp {
+      width: 16px;
+      height: 16px;
+    }
+
+    .blind-name {
+      display: flex;
+      flex: 1;
+      width: 100%;
+      max-width: 110px;
+    }
+
+    .blind-name .plaque {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* When the automations will next open and close it. */
+    .blind-times {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .blinds + .choice-row {
+      margin-top: 16px;
+    }
+
+    /* ── CLIMATE ── */
+    .setpoint {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      padding: 6px 0;
+      margin-bottom: 16px;
+    }
+
+    .setpoint-value {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 1.6rem;
+      color: var(--brass-light);
+      text-shadow: 0 0 8px var(--glow);
+      flex: 0 1 140px;
+      min-width: 0;
+      height: 58px;
+      line-height: 30px;
+      border: 14px solid transparent;
+      border-image: url(images/readout-window.webp) 36 fill / 14px stretch;
+      text-align: center;
+    }
+
+    .setpoint-value.pending {
+      color: var(--copper-light);
+    }
+
+    /* A strip chart: paper behind a brass frame whose middle is left open. */
+    .chart {
+      height: 190px;
+      margin-top: 16px;
+      border: 12px solid transparent;
+      border-image: url(images/chart-frame.webp) 28 / 12px stretch;
+      background: url(images/chart-paper.webp) center / 100% 100% no-repeat padding-box;
+    }
+
+    .chart svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-grid {
+      stroke: rgba(92, 60, 28, 0.28);
+      stroke-width: 0.8;
+    }
+
+    .chart-text {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px;
+      fill: #5a3d1e;
+    }
+
+    .chart-key {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .chart-key .plaque {
+      margin: 0;
+    }
+
+    .chart-pin {
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+      margin-right: 6px;
+    }
+
+    .choice-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .choice {
+      --plate-end: 26px;
+      flex: 1;
+      min-width: 0;
+      min-height: 50px;
+      border-width: 0 var(--plate-end);
+      font-size: 0.78rem;
+      letter-spacing: 0.14em;
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6));
+      transition: filter 0.15s;
+    }
+
+    .choice:hover:not(:disabled) {
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)) brightness(1.1);
+    }
+
+    .choice.pending {
+      animation: choice-pending 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes choice-pending {
+      to {
+        filter: drop-shadow(0 0 7px var(--copper-light));
+      }
+    }
+
+    .choice:disabled:not([aria-pressed="true"]) {
+      filter: grayscale(0.75) brightness(0.5);
+    }
+
+    .readout {
+      font-size: 1rem;
+      line-height: 1.5;
+      color: var(--parchment-dim);
+    }
+
+    .readout strong {
+      color: var(--brass-light);
+      font-weight: normal;
+    }
+
+    .readout-icon {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      margin-right: 8px;
+    }
+
+    /* ── PICKUP ── */
+    .pickup-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .pickup-icon {
+      width: 64px;
+      height: 64px;
+    }
+
+    /* ── FORECAST TAPE ── */
+    .tape {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      padding-bottom: 6px;
+      margin-top: 10px;
+    }
+
+    /* One row to swipe along, with the next ticket showing at the edge. */
+    .tape.tape-hours {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: 15%;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-color: var(--brass-light) transparent;
+      scrollbar-width: thin;
+    }
+
+    .tape-hours .tape-day {
+      scroll-snap-align: start;
+    }
+
+    /* A parchment ticket: the eyelet takes the top of it. */
+    .tape-day {
+      min-height: 134px;
+      padding: 20px 3px 8px;
+      text-align: center;
+      background: url(images/forecast-ticket.webp) center / 100% 100% no-repeat;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      color: #33230f;
+    }
+
+    .tape-day b {
+      display: block;
+      font-weight: normal;
+      letter-spacing: 0.06em;
+    }
+
+    .tape-icon {
+      display: block;
+      width: 36px;
+      height: 36px;
+      margin: 2px auto;
+    }
+
+    /* Sized on its own, so a line of the same height, centred on the figure. */
+    .tape-rain {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+
+    .tape-umbrella {
+      font-size: 1.5em;
+      line-height: 1;
+    }
+
+    /* ── SIGNAL LAMPS ── */
+    .signals {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .signal {
+      text-align: center;
+    }
+
+    .signal .plaque {
+      margin: 0 auto;
+      max-width: 130px;
+    }
+
+    .signal .lamp {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 8px;
+    }
+
+    /* ── DISPATCHES ── */
+    .dispatch-title {
+      margin-bottom: 12px;
+    }
+
+    .dispatch-title ~ .dispatch-title {
+      margin-top: 22px;
+    }
+
+    .dispatch {
+      padding: 2px 6px;
+    }
+
+    .dispatch-text {
+      font-size: 1.15rem;
+      line-height: 1.5;
+      color: var(--parchment);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    }
+
+    .dispatch-when,
+    .dispatch-none {
+      margin-top: 6px;
+      font-size: 0.9rem;
+      font-style: italic;
+      text-align: center;
+    }
+
+    .dispatch-earlier {
+      list-style: none;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(181, 129, 58, 0.3);
+    }
+
+    .dispatch-earlier li {
+      position: relative;
+      padding-left: 18px;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      color: var(--parchment-dim);
+    }
+
+    .dispatch-earlier li::before {
+      content: '⚙';
+      position: absolute;
+      left: 0;
+      top: 0.1em;
+      font-size: 0.75rem;
+      color: var(--brass-dark);
+    }
+
+    /* ── PEDOMETER ── */
+    .phone-title,
+    .walk-title {
+      margin-bottom: 12px;
+    }
+
+    .walk-title {
+      margin-top: 22px;
+    }
+
+    /* Bar charts on the strip chart's paper, a little shorter. */
+    .chart.bars {
+      height: 150px;
+      margin-top: 0;
+    }
+
+    .bar-ink {
+      fill-opacity: 0.72;
+      stroke-width: 1.2;
+    }
+
+    /* Today is still being counted, so its bar is only sketched in. */
+    .bar-ink.today {
+      fill-opacity: 0.25;
+      stroke-dasharray: 3 2;
+    }
+
+    .bar-figure {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+    }
+
+    /* ── RESERVE POWER ── */
+    .ups-title {
+      margin-top: 20px;
+      margin-bottom: 12px;
+    }
+
+    .ups {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      align-items: end;
+    }
+
+    .ups-reading {
+      text-align: center;
+    }
+
+    .ups-reading .plaque {
+      margin: 0 auto;
+      max-width: 130px;
+    }
+
+    /* The setpoint's glass window, smaller. */
+    .ups-value {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 1.05rem;
+      color: var(--brass-light);
+      text-shadow: 0 0 8px var(--glow);
+      max-width: 130px;
+      height: 48px;
+      margin: 0 auto 8px;
+      line-height: 20px;
+      white-space: nowrap;
+      border: 14px solid transparent;
+      border-image: url(images/readout-window.webp) 36 fill / 14px stretch;
+    }
+
+    /* On battery, the lamp pulses. */
+    .signal.alarm .lamp.lit {
+      animation: lamp-pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes lamp-pulse {
+      50% {
+        filter: drop-shadow(0 0 1px var(--lamp-glow)) brightness(0.75);
+      }
+    }
+
+    /* ── STATUS ── */
+    .status {
+      flex-direction: column;
+      margin-top: 16px;
+    }
+
+    .plaque strong {
+      font-weight: normal;
+    }
+
+    .console.lost .status strong {
+      color: #8a1408;
+      text-shadow: none;
+    }
+
+    .console.lost:not(.clocks) .gauges,
+    .console.lost .controls {
+      opacity: 0.45;
+    }
+
+    /* Too narrow for six tickets in a row: two rows of three. */
+    @media (max-width: 760px) {
+      .tape {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .tape.tape-hours {
+        grid-auto-columns: 29%;
+      }
+    }
+
+    /* ── PHONE ── */
+    @media (max-width: 620px) {
+      /* Too narrow for three named plates in a row. */
+      .modes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px 6px;
+        padding: 2px;
+      }
+
+      .mode-btn {
+        gap: 5px;
+      }
+
+      /* Two to a row here: eight stations make four even rows. */
+      .mode-btn,
+      .mode-btn:nth-child(7) {
+        grid-column: auto;
+      }
+
+      .blinds {
+        gap: 2px;
+      }
+
+      .blind .nudge {
+        width: 40px;
+        height: 40px;
+      }
+
+      .mode-btn .lamp {
+        flex-shrink: 0;
+        width: 22px;
+        height: 22px;
+      }
+
+      .mode-name {
+        --plate-end: 13px;
+        font-size: 0.56rem;
+        letter-spacing: 0;
+      }
+
+      .well {
+        border-width: 10px;
+        border-image-width: 10px;
+      }
+
+      .plate {
+        padding: 6px;
+      }
+
+      .choice {
+        --plate-end: 16px;
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+      }
+
+      .setpoint {
+        gap: 8px;
+      }
+
+      .nudge {
+        width: 56px;
+        height: 56px;
+      }
+
+      .plaque {
+        --plate-end: 10px;
+        font-size: 0.54rem;
+        letter-spacing: 0;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .page {
+        padding: 16px 8px 24px;
+      }
+
+      .console {
+        padding: 6px 4px;
+      }
+
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="gear gear-1"></div>
+  <div class="gear gear-2"></div>
+
+  <div class="page">
+    <main class="console" id="console">
+      <div class="well modes" id="modes" role="group" aria-label="Instrument"></div>
+
+      <div class="gauges" id="gauges"></div>
+
+      <div class="well plate" id="plate">
+        <div class="controls" id="controls"></div>
+      </div>
+
+      <div class="status plaque fit" id="status" role="status"><strong>Raising steam&hellip;</strong></div>
+    </main>
+  </div>
+
+  <script>
+    const API = 'api.php';
+    const POLL_MS = 5000;
+    const FORECAST_MS = 30 * 60 * 1000;
+    const SCHEDULE_MS = 15 * 60 * 1000;
+    const HISTORY_MS = 5 * 60 * 1000;
+    const PENDING_MS = 10000;
+    const BLIND_MS = 120000; // blinds take their time
+    const STEP = 0.5;
+    const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+    // The seventh, Dispatches, is Home Assistant's morning briefing and news
+    // alerts, as on the home page.
+    // The eighth, Pedometer, is a phone, through the Home Assistant app: its
+    // battery and storage, and the distance walked, steps taken and floors
+    // climbed each day this past week.
+    const MODES = ['Illumination', 'Climate', 'Weather', 'Electricity', 'Blinds', 'Time', 'Dispatches', 'Pedometer'];
+    const TIME_MODE = 5;
+    const DISPATCH_MODE = 6;
+    const PHONE_MODE = 7;
+    const BATTERY_LOW = 20;
+    const STEPS_DIAL_MAX = 15000;
+    const ALERTS_EARLIER_MAX = 3;
+    const PICKUP_ITEMS = {
+      YardWaste: ['yardwaste', 'Yard waste'],
+      GreenBin: ['greenbin', 'Green bin'],
+      Garbage: ['garbage', 'Garbage'],
+      Recycling: ['recycling', 'Recycling'],
+      ChristmasTree: ['christmastree', 'Christmas tree'],
+    };
+    const CONDITIONS = {
+      'clear-night': ['moon', 'Clear'], cloudy: ['cloud', 'Cloudy'], exceptional: ['warning', 'Severe'],
+      fog: ['fog', 'Fog'], hail: ['hail', 'Hail'], lightning: ['lightning', 'Lightning'],
+      'lightning-rainy': ['storm', 'Storms'], partlycloudy: ['sun-cloud', 'Partly cloudy'], pouring: ['heavy-rain', 'Pouring'],
+      rainy: ['rain', 'Rain'], snowy: ['snow', 'Snow'], 'snowy-rainy': ['sleet', 'Sleet'],
+      sunny: ['sun', 'Sunny'], windy: ['wind', 'Windy'], 'windy-variant': ['wind', 'Windy'],
+    };
+    const medallion = (icon, className, title) => icon
+      ? el('img', { className, src: `images/weather-${icon}.webp`, alt: '', title })
+      : '';
+    const PEAKS = [
+      { key: 'off', label: 'Off-peak', lamp: 'green' },
+      { key: 'mid', label: 'Mid-peak', lamp: 'yellow' },
+      { key: 'on', label: 'On-peak', lamp: 'red' },
+    ];
+    const HVAC = [['heat', 'Heat'], ['cool', 'Cool'], ['off', 'Off']];
+
+    // The pressed pictures swap in on a tap, so they must already be here.
+    ['push-button-down', 'plate-button-down'].forEach(name => { new Image().src = `images/${name}.webp`; });
+
+    let mode = 0;
+    let data = null;
+    let days = null;
+    let hours = [];
+    let schedule = null; // the blinds' next opening and closing times
+    let scheduleTimer = null;
+    let activity = null; // the phone's last seven days of walking
+    // The week's bar charts, kept from one redraw to the next like CHARTS.
+    const WALK_CHARTS = [
+      { key: 'distance', title: 'Distance walked, km', ink: '#7a1a10', value: metres => metres / 1000, figure: km => km.toFixed(1) },
+      { key: 'steps', title: 'Steps taken', ink: '#22408c', value: steps => steps, figure: steps => steps >= 10000 ? `${+(steps / 1000).toFixed(1)}k` : String(Math.round(steps)), axis: steps => steps ? `${+(steps / 1000).toFixed(1)}k` : '0' },
+      { key: 'floors', title: 'Floors climbed', ink: '#2f5a1e', value: floors => floors, figure: floors => String(Math.round(floors)) },
+    ];
+    for (const chart of WALK_CHARTS) {
+      chart.node = el('div', { className: 'chart bars' });
+      chart.node.setAttribute('role', 'img');
+    }
+    // Each chart's page, its latest reading, and what it shows. Its node is kept
+    // from one redraw to the next, so that it needn't be drawn again each time.
+    const CHARTS = {
+      climate: {
+        mode: 1,
+        label: 'Indoor and target temperatures over the last 24 hours',
+        live: () => ({ current: data.climate.current, target: ['heat', 'cool'].includes(data.climate.mode) ? data.climate.target : null }),
+      },
+      outdoor: {
+        mode: 2,
+        label: 'Outdoor temperature over the last 24 hours',
+        live: () => ({ current: data.weather.temperature }),
+      },
+    };
+    for (const chart of Object.values(CHARTS)) {
+      chart.history = null;
+      chart.node = el('div', { className: 'chart' });
+      chart.node.setAttribute('role', 'img');
+    }
+    let lost = false;
+    let lostMessage = '';
+    let lastUpdate = null;
+    let selectedLight = null;
+    let selectedBlind = null;
+    let draftTarget = null;
+    let targetTimer = null;
+    let draggingLever = false;
+    const pending = new Map(); // what was asked for, until Home Assistant shows it
+
+    const $ = id => document.getElementById(id);
+
+    function el(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+
+    try {
+      const saved = Number(localStorage.getItem('engine-room-mode'));
+      if (MODES[saved]) mode = saved;
+    } catch (e) { /* remembering the instrument is only a convenience */ }
+
+    /* ── GAUGES ── */
+    // The painted scale's long ticks, in degrees from straight up. Its spaces
+    // are not quite equal, so the needle is placed between these.
+    const SCALE_DEGREES = [-121.7, -92.4, -62.6, -31.8, -0.1, 31.8, 62.6, 92.4, 121.9];
+    // The clock's hour marks, measured the same way, from 12 round to 12.
+    const CLOCK_DEGREES = [0, 31.8, 62.2, 90, 118.3, 149.1, 180, 210.4, 241.8, 270, 297.6, 328.2, 360];
+    const FACES = { plain: 'images/gauge-face.png', price: 'images/gauge-price.png', clock: 'images/gauge-clock.png', compass: 'images/gauge-compass.png' };
+    const NEEDLE = { src: 'images/gauge-needle.png', pivot: '-49.4%, -73.8%' };
+    const HOUR_HAND = { src: 'images/clock-hour.png', pivot: '-48.28%, -60.02%' };
+    const MINUTE_HAND = { src: 'images/clock-minute.png', pivot: '-49.97%, -73.32%' };
+    [...Object.values(FACES), HOUR_HAND.src, MINUTE_HAND.src].forEach(src => { new Image().src = src; });
+
+    function needleAngle(ratio) {
+      const position = ratio * (SCALE_DEGREES.length - 1);
+      const space = Math.min(Math.floor(position), SCALE_DEGREES.length - 2);
+      return SCALE_DEGREES[space] + (position - space) * (SCALE_DEGREES[space + 1] - SCALE_DEGREES[space]);
+    }
+
+    function handTransform(degrees, hand = NEEDLE) {
+      return `rotate(${degrees}deg) translate(${hand.pivot})`;
+    }
+
+    function clockAngle(ratio) {
+      const position = ratio * (CLOCK_DEGREES.length - 1);
+      const space = Math.floor(position);
+      return CLOCK_DEGREES[space] + (position - space) * (CLOCK_DEGREES[space + 1] - CLOCK_DEGREES[space]);
+    }
+
+    function needleTransform(ratio) {
+      return handTransform(needleAngle(ratio));
+    }
+
+    // A clock dial set to the given moment; with none, its hands rest at twelve.
+    function clockSpec(label, when) {
+      const minutes = when ? when.getMinutes() + when.getSeconds() / 60 : 0;
+      const hours = when ? when.getHours() % 12 + minutes / 60 : 0;
+      return {
+        label,
+        text: when ? `${when.getHours() % 12 || 12}:${String(when.getMinutes()).padStart(2, '0')}` : '—',
+        face: 'clock',
+        hands: { hour: clockAngle(hours / 12), minute: clockAngle(minutes / 60) },
+      };
+    }
+
+    // These run on this device's own time, so they need no readings.
+    function timeSpecs() {
+      const now = new Date();
+      return [
+        clockSpec('Time', now),
+        {
+          label: now.toLocaleDateString('en-CA', { month: 'long' }),
+          value: now.getDate(),
+          min: 1,
+          max: 31,
+          text: String(now.getDate()),
+        },
+      ];
+    }
+
+    function gaugeSpecs() {
+      if (mode === TIME_MODE) return timeSpecs();
+      if (!data) return [];
+      const number = (value, digits = 0) => value === null || value === undefined ? '—' : Number(value).toFixed(digits);
+      switch (mode) {
+        case 0: {
+          const light = currentLight();
+          const sunAt = time => time ? new Date(time) : null;
+          return [
+            { label: light ? light.name : 'Brightness', value: light && light.on ? light.brightness : 0, min: 0, max: 100, text: light && !light.available ? '—' : `${light && light.on ? number(light.brightness) : 0}%` },
+            clockSpec('Sunrise', sunAt(data.sun?.rising)),
+            clockSpec('Sunset', sunAt(data.sun?.setting)),
+          ];
+        }
+        case 1: {
+          const c = data.climate;
+          return [
+            { label: 'Indoors', value: c.current, min: 10, max: 30, text: `${number(c.current, 1)}°` },
+            { label: 'Target', value: c.target, min: 10, max: 30, text: c.target === null ? '—' : `${number(c.target, 1)}°` },
+            { label: 'Humidity', value: c.humidity, min: 0, max: 100, text: `${number(c.humidity)}%` },
+          ];
+        }
+        case 2: {
+          const w = data.weather;
+          return [
+            { label: 'Outdoors', value: w.temperature, min: -30, max: 40, text: `${number(w.temperature, 1)}°` },
+            { label: 'Humidity', value: w.humidity, min: 0, max: 100, text: `${number(w.humidity)}%` },
+            { label: 'Barometer, hPa', value: w.pressure, min: 960, max: 1050, text: number(w.pressure) },
+          ];
+        }
+        case 3: {
+          const e = data.electricity;
+          const ups = data.ups;
+          return [
+            { label: `Price, ${e.unit}`, value: e.price, min: 0, max: 30, text: `${number(e.price, 1)}¢`, face: 'price' },
+            { label: 'UPS battery', value: ups?.charge, min: 0, max: 100, text: ups?.charge == null ? '—' : `${number(ups.charge)}%` },
+            { label: 'UPS load', value: ups?.load, min: 0, max: 100, text: ups?.load == null ? '—' : `${number(ups.load)}%` },
+          ];
+        }
+        case DISPATCH_MODE: {
+          const d = data.dispatches;
+          // A dial gives only the hour, so one from an earlier day says which.
+          const dial = (label, message) => {
+            const when = message ? new Date(message.time) : null;
+            const day = when && when.toDateString() !== new Date().toDateString()
+              ? `, ${when.toLocaleDateString('en-CA', { weekday: 'short' })}` : '';
+            return clockSpec(label + day, when);
+          };
+          return [dial('Briefing', d?.briefing), dial('News alert', d?.news)];
+        }
+        case PHONE_MODE: {
+          const p = data.phone;
+          return [
+            { label: p?.charging === 'Charging' ? 'Battery, charging' : 'Battery', value: p?.battery, min: 0, max: 100, text: p?.battery == null ? '—' : `${number(p.battery)}%` },
+            { label: 'Storage free', value: p?.storage, min: 0, max: 100, text: p?.storage == null ? '—' : `${number(p.storage)}%` },
+            { label: 'Steps today', value: p?.steps, min: 0, max: STEPS_DIAL_MAX, text: p?.steps == null ? '—' : number(p.steps) },
+          ];
+        }
+        default: {
+          const blind = currentBlind();
+          const position = blindPosition(blind);
+          const bearing = data.sun?.bearing ?? null;
+          const height = data.sun?.height ?? null;
+          return [
+            { label: blind.name, value: position, min: 0, max: 100, text: position === null ? '—' : `${position}%` },
+            {
+              label: 'Sun direction',
+              text: bearing === null ? '—' : COMPASS_POINTS[Math.round(bearing / 45) % 8],
+              face: 'compass',
+              hands: { minute: clockAngle((bearing ?? 0) / 360) },
+            },
+            { label: 'Sun height', value: height, min: -70, max: 70, text: height === null ? '—' : `${Math.round(height)}°` },
+          ];
+        }
+      }
+    }
+
+    function renderGauges() {
+      const host = $('gauges');
+      const specs = gaugeSpecs();
+      while (host.children.length > specs.length) host.lastChild.remove();
+      while (host.children.length < specs.length) {
+        const needle = el('img', { className: 'gauge-needle', src: NEEDLE.src, alt: '' });
+        needle.style.transform = needleTransform(0);
+        host.append(el('div', { className: 'gauge' },
+          el('div', { className: 'gauge-dial' },
+            el('img', { className: 'gauge-face', alt: '' }),
+            el('div', { className: 'gauge-value' }),
+            el('div', { className: 'needle-mount' },
+              el('img', { className: 'gauge-needle gauge-hour clock-hand', src: HOUR_HAND.src, alt: '', hidden: true }),
+              needle),
+            el('img', { className: 'gauge-glass', src: 'images/gauge-glass.png', alt: '' })),
+          el('div', { className: 'gauge-label plaque' })));
+        needle.getBoundingClientRect(); // so that it sweeps up from its stop
+      }
+      specs.forEach((spec, i) => {
+        const gauge = host.children[i];
+        gauge.querySelector('.gauge-value').textContent = spec.text;
+        gauge.querySelector('.gauge-label').textContent = spec.label;
+        const face = gauge.querySelector('.gauge-face');
+        const src = FACES[spec.face ?? 'plain'];
+        if (face.getAttribute('src') !== src) face.src = src;
+        const ratio = spec.value === null || spec.value === undefined ? 0
+          : Math.min(Math.max((spec.value - spec.min) / (spec.max - spec.min), 0), 1);
+        const hour = gauge.querySelector('.gauge-hour');
+        const hand = gauge.querySelector('.gauge-needle:not(.gauge-hour)');
+        hour.hidden = !spec.hands?.hour;
+        hand.classList.toggle('clock-hand', Boolean(spec.hands));
+        const handSrc = spec.hands ? MINUTE_HAND.src : NEEDLE.src;
+        if (hand.getAttribute('src') !== handSrc) hand.src = handSrc;
+        if (spec.hands) {
+          if (spec.hands.hour) hour.style.transform = handTransform(spec.hands.hour, HOUR_HAND);
+          hand.style.transform = handTransform(spec.hands.minute, MINUTE_HAND);
+        } else {
+          hand.style.transform = needleTransform(ratio);
+        }
+      });
+    }
+
+    /* ── ACTIONS ── */
+    async function send(body) {
+      const response = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Engine-Room': '1' },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const reply = await response.json().catch(() => ({}));
+        throw new Error(reply.error || 'Home Assistant did not answer');
+      }
+    }
+
+    function act(key, body, isDone) {
+      pending.set(key, { until: Date.now() + PENDING_MS, isDone });
+      render();
+      send(body).then(() => {
+        setTimeout(refresh, 400);
+        setTimeout(refresh, 1500);
+      }).catch(error => {
+        pending.delete(key);
+        showFault(error.message);
+        render();
+      });
+    }
+
+    let fault = null;
+    let faultTimer = null;
+    function showFault(message) {
+      fault = message;
+      clearTimeout(faultTimer);
+      faultTimer = setTimeout(() => { fault = null; renderStatus(); }, 6000);
+      renderStatus();
+    }
+
+    function settlePending() {
+      let timedOut = false;
+      for (const [key, entry] of pending) {
+        if (entry.isDone(data)) {
+          pending.delete(key);
+        } else if (Date.now() > entry.until) {
+          pending.delete(key);
+          timedOut = true;
+        }
+      }
+      if (timedOut) showFault('A change was sent, but Home Assistant has not shown it');
+    }
+
+    function lightById(snapshot, id) {
+      return snapshot.lights.find(l => l.id === id);
+    }
+
+    function switchLight(light) {
+      const on = !light.on;
+      selectedLight = light.id;
+      act(`light:${light.id}`, { action: 'light', id: light.id, on },
+        snapshot => lightById(snapshot, light.id)?.on === on);
+    }
+
+    function setBrightness(light, brightness) {
+      // Devices can round the level a little when they report it back.
+      act(`light:${light.id}`, { action: 'light', id: light.id, on: true, brightness }, snapshot => {
+        const now = lightById(snapshot, light.id);
+        return now?.on && Math.abs((now.brightness ?? 0) - brightness) <= 2;
+      });
+    }
+
+    function blindPositions(blind) {
+      return blind.members.filter(m => m.available && m.position !== null).map(m => m.position);
+    }
+
+    function blindPosition(blind) {
+      const known = blindPositions(blind);
+      return known.length ? Math.round(known.reduce((sum, p) => sum + p, 0) / known.length) : null;
+    }
+
+    function moveBlinds(blinds, position) {
+      const moving = blinds.filter(b => b.members.some(m => m.available));
+      if (!moving.length) return;
+      moving.forEach(blind => pending.set(`blind:${blind.name}`, {
+        until: Date.now() + BLIND_MS,
+        position,
+        // Devices can round the position a little when they report it back.
+        isDone: snapshot => blindPositions(snapshot.blinds.find(b => b.name === blind.name))
+          .every(p => Math.abs(p - position) <= 2),
+      }));
+      render();
+      const ids = moving.flatMap(b => b.members.filter(m => m.available).map(m => m.id));
+      send({ action: 'blinds', ids, position }).then(() => {
+        setTimeout(refresh, 400);
+        setTimeout(refresh, 1500);
+      }).catch(error => {
+        moving.forEach(blind => pending.delete(`blind:${blind.name}`));
+        showFault(error.message);
+        render();
+      });
+    }
+
+    function nudgeTarget(direction) {
+      const c = data.climate;
+      const base = draftTarget ?? c.target;
+      draftTarget = Math.min(Math.max(base + direction * STEP, c.min), c.max);
+      renderControls();
+      clearTimeout(targetTimer);
+      targetTimer = setTimeout(() => {
+        targetTimer = null;
+        const temperature = draftTarget;
+        act('target', { action: 'thermostat_target', temperature },
+          snapshot => snapshot.climate.target === temperature);
+      }, 700);
+    }
+
+    function setHvac(key) {
+      if (key === 'off' && !confirm('Shut down the heating and cooling?')) return;
+      act(`hvac:${key}`, { action: 'thermostat_mode', mode: key }, snapshot => snapshot.climate.mode === key);
+    }
+
+    /* ── SWITCH ANIMATION ── */
+    // Readings redraw the switches, so a throw under way carries on in the new
+    // switch, started partway through. A switch moves when Home Assistant
+    // reports the change.
+    const SWITCH_MS = 240;
+    const switchSeen = new Map();
+    const switchThrows = new Map();
+
+    function noteSwitch(light) {
+      const seen = switchSeen.get(light.id);
+      if (seen !== undefined && seen !== light.on) switchThrows.set(light.id, performance.now());
+      switchSeen.set(light.id, light.on);
+    }
+
+    function playThrow(toggle, id) {
+      const began = switchThrows.get(id);
+      if (began === undefined) return;
+      const elapsed = performance.now() - began;
+      if (elapsed >= SWITCH_MS) {
+        switchThrows.delete(id);
+        return;
+      }
+      toggle.classList.add('thrown');
+      toggle.style.animationDelay = `${-elapsed}ms`;
+    }
+
+    /* ── CONTROLS ── */
+    function currentLight() {
+      if (!data) return null;
+      return data.lights.find(l => l.id === selectedLight) ?? data.lights.find(l => l.on) ?? data.lights[0];
+    }
+
+    function paintLamp(lamp, color, strength = 1) {
+      lamp.style.setProperty('--lamp-off', `url(images/lamp-${color}-off.webp)`);
+      lamp.style.setProperty('--lamp-on', `url(images/lamp-${color}-on.webp)`);
+      lamp.style.setProperty('--lamp-glow', `color-mix(in srgb, var(--lamp-${color}) ${Math.round(strength * 100)}%, transparent)`);
+      lamp.style.setProperty('--lamp-level', strength);
+    }
+
+    // Red for off, green for full on, yellow for in between. The yellow burns
+    // only partly, but never so faintly that it could pass for out.
+    function paintLevel(lamp, level) {
+      paintLamp(lamp, !level ? 'red' : level >= 100 ? 'green' : 'yellow', level ? 0.25 + 0.75 * level / 100 : 1);
+    }
+
+    function showLevel(lamp, light, level) {
+      lamp.classList.toggle('lit', light.available);
+      paintLevel(lamp, level);
+      const state = !light.available ? 'Offline' : !level ? 'Off' : light.dimmable ? `On, ${level}%` : 'On';
+      lamp.title = state;
+      lamp.setAttribute('aria-label', `${light.name}: ${state}`);
+    }
+
+    function renderLights(host) {
+      const light = currentLight();
+      selectedLight = light.id;
+      const grid = el('div', { className: 'switches' });
+      data.lights.forEach(l => {
+        const isPending = pending.has(`light:${l.id}`);
+        noteSwitch(l);
+        const toggle = el('button', {
+          className: `toggle${isPending ? ' pending' : ''}`,
+          disabled: lost || !l.available || isPending,
+          onclick: () => switchLight(l),
+        });
+        toggle.setAttribute('role', 'switch');
+        toggle.setAttribute('aria-checked', String(l.on));
+        playThrow(toggle, l.id);
+        toggle.setAttribute('aria-label', l.name);
+        const name = el('button', {
+          className: 'switch-name',
+          onclick: () => { selectedLight = l.id; render(); },
+        }, el('span', { className: `lamp${isPending ? ' waiting lit' : l.id === light.id ? ' lit' : ''}` }), el('span', { className: 'plaque', textContent: l.available ? l.name : `${l.name} (offline)` }));
+        name.setAttribute('aria-pressed', String(l.id === light.id));
+        name.setAttribute('aria-label', `Show ${l.name} on the gauge and lever`);
+        grid.append(el('div', { className: 'switch-item' }, toggle, name));
+      });
+
+      const lever = el('input', {
+        id: 'lever',
+        type: 'range',
+        min: 1,
+        max: 100,
+        value: light.on ? light.brightness ?? 100 : 1,
+        disabled: lost || !light.available || !light.dimmable || pending.has(`light:${light.id}`),
+      });
+      lever.setAttribute('aria-label', `${light.name} brightness`);
+      const lamp = el('span', { className: 'lamp lit level-lamp lever-lamp' });
+      lamp.setAttribute('role', 'img');
+      showLevel(lamp, light, light.on ? (light.dimmable ? Number(lever.value) : 100) : 0);
+      lever.addEventListener('pointerdown', () => { draggingLever = true; });
+      lever.addEventListener('pointerup', () => { draggingLever = false; });
+      lever.addEventListener('pointercancel', () => { draggingLever = false; });
+      lever.addEventListener('input', () => { draggingLever = true; showLevel(lamp, light, Number(lever.value)); });
+      lever.addEventListener('change', () => {
+        draggingLever = false;
+        setBrightness(light, Number(lever.value));
+      });
+      host.replaceChildren(grid, el('div', { className: 'lever-row' }, el('div', { className: 'lever-slot' }, lever), lamp));
+    }
+
+    function blindReading(blind) {
+      const known = blindPositions(blind);
+      if (!known.length) return blind.members.some(m => m.available) ? '—' : 'Offline';
+      if (Math.max(...known) - Math.min(...known) > 2) return 'Mixed';
+      const position = blindPosition(blind);
+      return position === 0 ? 'Closed' : position === 100 ? 'Open' : `${position}%`;
+    }
+
+    // A time today or tomorrow morning goes by the clock alone; one further
+    // off, such as Monday's opening seen on a Friday, takes its day too.
+    function scheduleTime(when) {
+      const time = `${when.getHours() % 12 || 12}:${String(when.getMinutes()).padStart(2, '0')} ${when.getHours() < 12 ? 'am' : 'pm'}`;
+      return when - Date.now() < 86400000 ? time : `${when.toLocaleDateString('en-CA', { weekday: 'short' })} ${time}`;
+    }
+
+    function blindTimes(times) {
+      const line = (arrow, verb, next) => el('span', {
+        textContent: `${arrow} ${next ? scheduleTime(new Date(next.time)) : '—'}`,
+        title: next ? `${verb} at ${scheduleTime(new Date(next.time))}, by “${next.by}”` : `No automation ${verb.toLowerCase()} it`,
+      });
+      return el('div', { className: 'blind-times' }, line('▲', 'Opens', times.open), line('▼', 'Closes', times.close));
+    }
+
+    function currentBlind() {
+      return data.blinds.find(b => b.name === selectedBlind) ?? data.blinds[0];
+    }
+
+    function renderBlinds(host) {
+      const shownBlind = currentBlind();
+      const grid = el('div', { className: 'blinds' });
+      data.blinds.forEach(blind => {
+        const waiting = pending.get(`blind:${blind.name}`);
+        const off = lost || !blind.members.some(m => m.available);
+        const openButton = el('button', { className: 'nudge', textContent: '▲', disabled: off, onclick: () => moveBlinds([blind], 100) });
+        openButton.setAttribute('aria-label', `Open ${blind.name}`);
+        const closeButton = el('button', { className: 'nudge', textContent: '▼', disabled: off, onclick: () => moveBlinds([blind], 0) });
+        closeButton.setAttribute('aria-label', `Close ${blind.name}`);
+        const lever = el('input', {
+          type: 'range',
+          min: 0,
+          max: 100,
+          value: waiting ? waiting.position : blindPosition(blind) ?? 0,
+          disabled: off,
+        });
+        lever.setAttribute('aria-label', `${blind.name} opening`);
+        const position = blindPosition(blind);
+        const lamp = el('span', { className: `lamp level-lamp${waiting || position !== null ? ' lit' : ''}`, title: waiting ? 'Moving' : blindReading(blind) });
+        if (waiting) paintLamp(lamp, 'blue');
+        else paintLevel(lamp, position ?? 0);
+        lamp.setAttribute('role', 'img');
+        lamp.setAttribute('aria-label', `${blind.name}: ${lamp.title}`);
+        const times = schedule?.find(s => s.name === blind.name);
+        const name = el('button', { className: 'blind-name' },
+          el('span', { className: 'plaque', textContent: blind.name }));
+        name.setAttribute('aria-pressed', String(blind.name === shownBlind.name));
+        name.setAttribute('aria-label', `Show ${blind.name} on the gauge`);
+        lever.addEventListener('pointerdown', () => { draggingLever = true; });
+        lever.addEventListener('pointerup', () => { draggingLever = false; });
+        lever.addEventListener('pointercancel', () => { draggingLever = false; });
+        lever.addEventListener('input', () => {
+          draggingLever = true;
+          paintLevel(lamp, Number(lever.value));
+          selectedBlind = blind.name;
+          renderGauges();
+        });
+        lever.addEventListener('change', () => {
+          draggingLever = false;
+          moveBlinds([blind], Number(lever.value));
+        });
+        grid.append(el('div', { className: 'blind', onclick: () => { selectedBlind = blind.name; render(); } }, openButton,
+          el('div', { className: 'blind-slot' }, lever), closeButton,
+          lamp, name, ...(times ? [blindTimes(times)] : [])));
+      });
+      const all = (label, position) => el('button', { className: 'choice', textContent: label, disabled: lost, onclick: () => moveBlinds(data.blinds, position) });
+      host.replaceChildren(grid,
+        el('div', { className: 'choice-row' }, all('All Open', 100), all('All Closed', 0)));
+    }
+
+    function renderClimate(host) {
+      const c = data.climate;
+      const canSet = !lost && c.target !== null && ['heat', 'cool'].includes(c.mode) && !pending.has('target');
+      const shown = draftTarget ?? c.target;
+      const isPending = draftTarget !== null;
+      const down = el('button', { className: 'nudge', textContent: '−', disabled: !canSet || shown <= c.min, onclick: () => nudgeTarget(-1) });
+      down.setAttribute('aria-label', 'Lower the target temperature');
+      const up = el('button', { className: 'nudge', textContent: '+', disabled: !canSet || shown >= c.max, onclick: () => nudgeTarget(1) });
+      up.setAttribute('aria-label', 'Raise the target temperature');
+
+      const choices = el('div', { className: 'choice-row' });
+      HVAC.forEach(([key, name]) => {
+        const waiting = pending.has(`hvac:${key}`);
+        const choice = el('button', {
+          className: `choice${waiting ? ' pending' : ''}`,
+          textContent: name,
+          disabled: lost || waiting || c.mode === 'unavailable',
+          onclick: () => setHvac(key),
+        });
+        choice.setAttribute('aria-pressed', String(c.mode === key));
+        choices.append(choice);
+      });
+
+      const notes = [];
+      if (c.action) notes.push(`Running: `, el('strong', { textContent: c.action }));
+      if (c.preset) notes.push(notes.length ? ' · Comfort setting: ' : 'Comfort setting: ', el('strong', { textContent: c.preset }));
+      if (c.mode === 'heat_cool') notes.push(...(notes.length ? [el('br')] : []), 'In heat-and-cool mode, set the range in Home Assistant.');
+      if (c.mode === 'off') notes.push(...(notes.length ? [el('br')] : []), 'The system is off, so there is no target to set.');
+
+      host.replaceChildren(
+        el('div', { className: 'setpoint' }, down,
+          el('div', { className: `setpoint-value${isPending ? ' pending' : ''}`, textContent: shown === null ? '—' : `${Number(shown).toFixed(1)}°` }), up),
+        choices,
+        notes.length ? el('div', { className: 'plaque fit' }, el('span', {}, ...notes)) : '',
+        CHARTS.climate.node,
+        el('div', { className: 'chart-key' },
+          el('div', { className: 'plaque fit' }, el('img', { className: 'chart-pin', src: 'images/chart-pin-red.webp', alt: '' }), el('span', { textContent: 'Indoors' })),
+          el('div', { className: 'plaque fit' }, el('img', { className: 'chart-pin', src: 'images/chart-pin-blue.webp', alt: '' }), el('span', { textContent: 'Target' }))));
+      drawChart(CHARTS.climate);
+    }
+
+    // The pen's painted proportions, in pixels of its 480 × 56 picture: the
+    // pivot's centre, and how far the nib reaches to the left of it.
+    const PEN = { width: 480, height: 56, pivotX: 455, pivotY: 27.5, reach: 453 };
+    const INK = { current: '#7a1a10', target: '#22408c' };
+
+    function drawChart(chart) {
+      const node = chart.node;
+      const width = node.clientWidth;
+      const height = node.clientHeight;
+      const now = Date.now();
+      const live = chart.live();
+      const series = Object.keys(live);
+      const points = (chart.history ?? []).map(p => ({ ...p, time: new Date(p.time).getTime() }));
+      points.push({ time: now, ...live });
+      const key = `${width}×${height}|${JSON.stringify(points.slice(-2).map(p => series.map(name => p[name])))}|${points.length}|${Math.floor(now / 60000)}`;
+      if (!width || node.dataset.key === key) return;
+      node.dataset.key = key;
+      node.setAttribute('aria-label', chart.label);
+
+      const start = now - 86400000;
+      // The reading held when the day began starts the line.
+      const before = points.filter(p => p.time <= start).pop();
+      const shown = [...(before ? [{ ...before, time: start }] : []), ...points.filter(p => p.time > start)];
+      const values = shown.flatMap(p => series.map(name => p[name])).filter(v => v !== null && v !== undefined);
+      if (!chart.history || !values.length) {
+        node.innerHTML = `<svg viewBox="0 0 ${width} ${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" class="chart-text">${chart.history ? 'No readings to chart' : 'Charting…'}</text></svg>`;
+        return;
+      }
+      let low = Math.floor(Math.min(...values) - 0.3);
+      let high = Math.ceil(Math.max(...values) + 0.3);
+      if (high - low < 3) { low -= Math.floor((3 - (high - low)) / 2); high = low + 3; }
+
+      const top = 10, bottom = height - 20, left = 32;
+      const penWidth = Math.min(Math.max(width * 0.18, 50), 130);
+      const scale = penWidth / PEN.width;
+      const pivotX = width - 6 - (PEN.width - PEN.pivotX) * scale;
+      const pivotY = (top + bottom) / 2;
+      const reach = PEN.reach * scale;
+      const right = pivotX - reach;
+      const x = time => left + (time - start) / 86400000 * (right - left);
+      const y = value => top + (high - value) / (high - low) * (bottom - top);
+
+      const parts = [];
+      for (let hour = Math.ceil(start / 3600000) * 3600000; hour <= now; hour += 3600000) {
+        const at = new Date(hour).getHours();
+        if (at % 3) continue;
+        parts.push(`<line x1="${x(hour)}" x2="${x(hour)}" y1="${top}" y2="${bottom}" class="chart-grid"/>`);
+        if (at % (width < 500 ? 6 : 3) === 0) {
+          parts.push(`<text x="${x(hour)}" y="${height - 6}" text-anchor="middle" class="chart-text">${at % 12 || 12} ${at < 12 ? 'AM' : 'PM'}</text>`);
+        }
+      }
+      const step = high - low > 6 ? 2 : 1;
+      for (let value = low; value <= high; value += step) {
+        parts.push(`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" class="chart-grid"/>`);
+        parts.push(`<text x="${left - 5}" y="${y(value) + 3.5}" text-anchor="end" class="chart-text">${value}°</text>`);
+      }
+
+      // The pen swings on its pivot to the latest reading, and the trace runs on to its nib.
+      const latest = live.current ?? [...shown].reverse().find(p => p.current !== null)?.current ?? null;
+      const rise = latest === null ? 0 : Math.min(Math.max((y(latest) - pivotY) / reach, -0.95), 0.95);
+      const nibX = pivotX - reach * Math.sqrt(1 - rise * rise);
+      // Readings are drawn as measured; the target holds until it is changed.
+      const trace = (name, stepped) => {
+        let path = '';
+        let drawing = false;
+        shown.forEach((p, i) => {
+          const value = p[name];
+          if (value === null || value === undefined) { drawing = false; return; }
+          const end = i === shown.length - 1 ? nibX : x(p.time);
+          if (!drawing) path += `M${x(p.time)},${y(value)}`;
+          else path += stepped ? `H${x(p.time)}V${y(value)}` : `L${x(p.time)},${y(value)}`;
+          if (i === shown.length - 1) path += `H${end}`;
+          drawing = true;
+        });
+        return `<path d="${path}" fill="none" stroke="${INK[name]}" stroke-width="${name === 'current' ? 1.8 : 1.5}" stroke-linejoin="round"/>`;
+      };
+      if (series.includes('target')) parts.push(trace('target', true));
+      parts.push(trace('current', false));
+      parts.push(`<image href="images/chart-pen.webp" width="${penWidth}" height="${PEN.height * scale}" x="${pivotX - PEN.pivotX * scale}" y="${pivotY - PEN.pivotY * scale}" transform="rotate(${-Math.asin(rise) * 180 / Math.PI} ${pivotX} ${pivotY})"/>`);
+      node.innerHTML = `<svg viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`;
+    }
+
+    function renderWeather(host) {
+      const w = data.weather;
+      const [icon, name] = CONDITIONS[w.condition] ?? ['', w.condition];
+      const nodes = [
+        el('div', { className: 'plaque fit' }, medallion(icon, 'readout-icon', name),
+          el('span', { textContent: `${name}${w.wind === null ? '' : ` · Wind ${w.wind} ${w.windUnit}`}` })),
+      ];
+      const ticket = (heading, condition, figures, rain) => {
+        const [ticketIcon, ticketName] = CONDITIONS[condition] ?? ['', condition];
+        return el('div', { className: 'tape-day' },
+          el('b', { textContent: heading }),
+          medallion(ticketIcon, 'tape-icon', ticketName ?? ''),
+          figures,
+          el('br'),
+          rain === null || rain === undefined ? '' : el('span', { className: 'tape-rain' }, el('span', { className: 'tape-umbrella', textContent: '☂\uFE0E' }), `${rain}%`));
+      };
+      const degrees = value => value === null || value === undefined ? '—' : Math.round(value) + '°';
+      // Forecasts arrive half an hour apart, so an hour that's over is passed over.
+      const upcoming = hours.filter(hour => new Date(hour.time).getTime() + 3600000 > Date.now());
+      // Readings redraw this, which must not lose the place in the hours.
+      const scrolled = host.querySelector('.tape-hours')?.scrollLeft ?? 0;
+      const hourTape = el('div', { className: 'tape tape-hours' }, ...upcoming.map(hour => {
+        const at = new Date(hour.time).getHours();
+        return ticket(`${at % 12 || 12} ${at < 12 ? 'AM' : 'PM'}`, hour.condition, degrees(hour.temperature), hour.rain);
+      }));
+      if (upcoming.length) nodes.push(hourTape);
+
+      if (days && days.length) {
+        nodes.push(el('div', { className: 'tape' }, ...days.map(day => ticket(
+          new Date(day.date).toLocaleDateString('en-CA', { weekday: 'short' }),
+          day.condition, `${degrees(day.high)} / ${degrees(day.low)}`, day.rain))));
+      }
+      else if (!days) nodes.push(el('p', { className: 'readout', textContent: 'Forecast on its way…' }));
+      nodes.push(CHARTS.outdoor.node,
+        el('div', { className: 'chart-key' },
+          el('div', { className: 'plaque fit' }, el('img', { className: 'chart-pin', src: 'images/chart-pin-red.webp', alt: '' }), el('span', { textContent: 'Outdoors' }))));
+      host.replaceChildren(...nodes);
+      hourTape.scrollLeft = scrolled;
+      drawChart(CHARTS.outdoor);
+    }
+
+    function renderElectricity(host) {
+      const e = data.electricity;
+      const signals = el('div', { className: 'signals' });
+      PEAKS.forEach(peak => {
+        const isLit = e.peak === peak.key;
+        const lamp = el('span', { className: `lamp${isLit ? ' lit' : ''}` });
+        lamp.style.setProperty('--lamp-off', `url(images/lamp-${peak.lamp}-off.webp)`);
+        lamp.style.setProperty('--lamp-on', `url(images/lamp-${peak.lamp}-on.webp)`);
+        lamp.style.setProperty('--lamp-glow', `var(--lamp-${peak.lamp})`);
+        signals.append(el('div', { className: `signal${isLit ? ' lit' : ''}` }, lamp, el('div', { className: 'plaque', textContent: peak.label })));
+      });
+      host.replaceChildren(signals, ...renderUps());
+    }
+
+    // NUT's status flags: OL on line power, OB on battery, LB low battery,
+    // RB replace battery. The status sensor gives the same in words.
+    function upsFlags(ups) {
+      return (ups?.code ?? '').split(/\s+/);
+    }
+
+    // The lamp's colour, its plate, and whether it is lit and calling for notice.
+    function upsCondition(ups) {
+      const flags = upsFlags(ups);
+      if (!ups || (ups.status === null && ups.code === null)) return { lamp: 'red', text: 'No signal', lit: false };
+      if (flags.includes('OB')) return { lamp: 'red', text: flags.includes('LB') ? 'Low battery' : 'On battery', lit: true, alarm: true };
+      if (flags.includes('RB')) return { lamp: 'yellow', text: 'Replace battery', lit: true, alarm: true };
+      if (ups.alarms) return { lamp: 'yellow', text: ups.alarms, lit: true, alarm: true };
+      if (flags.includes('OL')) return { lamp: 'green', text: 'Mains power', lit: true };
+      return { lamp: 'yellow', text: ups.status ?? ups.code, lit: true };
+    }
+
+    function runtimeText(seconds) {
+      if (seconds === null || seconds === undefined || seconds < 0) return '—';
+      const minutes = Math.round(seconds / 60);
+      return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+    }
+
+    function renderUps() {
+      if (data.panels?.ups === false) return [];
+      const ups = data.ups;
+      const condition = upsCondition(ups);
+      const lamp = el('span', { className: `lamp${condition.lit ? ' lit' : ''}` });
+      paintLamp(lamp, condition.lamp);
+      const reading = (label, text) => el('div', { className: 'ups-reading' },
+        el('div', { className: 'ups-value', textContent: text }),
+        el('div', { className: 'plaque', textContent: label }));
+      return [
+        el('div', { className: 'plaque fit ups-title', textContent: 'Reserve power · UPS' }),
+        el('div', { className: 'ups' },
+          el('div', { className: `signal${condition.alarm ? ' alarm' : ''}`, title: ups?.status ?? '' },
+            lamp, el('div', { className: 'plaque', textContent: condition.text })),
+          reading('Runtime', runtimeText(ups?.runtime)),
+          reading('Mains input', ups?.voltage == null ? '—' : `${Math.round(ups.voltage)} V`)),
+      ];
+    }
+
+    /* ── DISPATCHES ── */
+    // "7:00 AM", or "Sat 7:00 AM" for one from an earlier day.
+    function dispatchWhen(message) {
+      const when = new Date(message.time);
+      const time = when.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
+      return when.toDateString() === new Date().toDateString()
+        ? time
+        : `${when.toLocaleDateString('en-CA', { weekday: 'short' })} ${time}`;
+    }
+
+    // Home Assistant adds each alert to the end of "recent", so the newest come
+    // first here, leaving out the one shown as the latest.
+    function earlierAlerts(news) {
+      return (news.recent ?? []).filter(text => text !== news.text).reverse().slice(0, ALERTS_EARLIER_MAX);
+    }
+
+    function renderDispatches(host) {
+      const d = data.dispatches;
+      const section = (title, message, none, extra = []) => [
+        el('div', { className: 'plaque fit dispatch-title', textContent: title }),
+        message
+          ? el('div', { className: 'dispatch' },
+            el('p', { className: 'dispatch-text', textContent: message.text }),
+            el('p', { className: 'readout dispatch-when' }, 'Received ', el('strong', { textContent: dispatchWhen(message) })),
+            ...extra)
+          : el('p', { className: 'readout dispatch-none', textContent: none }),
+      ];
+      const earlier = d?.news ? earlierAlerts(d.news) : [];
+      host.replaceChildren(
+        ...section('Morning briefing', d?.briefing, 'No briefing yet'),
+        ...section('News wire', d?.news, 'No news alerts yet', earlier.length
+          ? [el('ul', { className: 'dispatch-earlier' }, ...earlier.map(text => el('li', { textContent: text })))]
+          : []));
+    }
+
+    /* ── PEDOMETER ── */
+    // The lamp's colour and plate for the phone's battery: green on the
+    // charger, yellow off it, red and pulsing when it runs low.
+    function batteryCondition(phone) {
+      if (!phone || (phone.battery === null && phone.charging === null)) return { lamp: 'red', text: 'No signal', lit: false };
+      if (phone.charging === 'Full') return { lamp: 'green', text: 'Fully charged', lit: true };
+      if (phone.charging === 'Charging') return { lamp: 'green', text: 'Charging', lit: true };
+      if (phone.battery !== null && phone.battery <= BATTERY_LOW) return { lamp: 'red', text: 'Battery low', lit: true, alarm: true };
+      return { lamp: 'yellow', text: 'On battery', lit: true };
+    }
+
+    // "8:07 PM", or "Sat 8:07 PM" for a report from an earlier day.
+    function reportedWhen(time) {
+      if (!time) return '—';
+      const when = new Date(time);
+      const clock = when.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
+      return when.toDateString() === new Date().toDateString()
+        ? clock : `${when.toLocaleDateString('en-CA', { weekday: 'short' })} ${clock}`;
+    }
+
+    // One bar for each day of the week, today's sketched in as it is still
+    // being counted, with its figure in ink above it. Today's bar follows the
+    // phone's latest reading rather than waiting on the week's.
+    function drawBars(chart) {
+      const node = chart.node;
+      const width = node.clientWidth;
+      const height = node.clientHeight;
+      const today = data.phone?.[chart.key];
+      const days = (activity ?? []).map((day, i, all) => ({
+        date: day.date,
+        value: i === all.length - 1 && today != null ? today : day[chart.key],
+      }));
+      const key = `${width}×${height}|${JSON.stringify(days)}`;
+      if (!width || node.dataset.key === key) return;
+      node.dataset.key = key;
+      node.setAttribute('aria-label', `${chart.title} each day for the last week: ` + days.map(day =>
+        `${new Date(`${day.date}T12:00`).toLocaleDateString('en-CA', { weekday: 'long' })} ${day.value === null ? 'none' : chart.figure(chart.value(day.value))}`).join(', '));
+      const values = days.map(day => day.value === null ? null : chart.value(day.value));
+      if (!activity || !values.some(value => value !== null)) {
+        node.innerHTML = `<svg viewBox="0 0 ${width} ${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" class="chart-text">${activity ? 'No readings to chart' : 'Charting…'}</text></svg>`;
+        return;
+      }
+      // A round top for the scale, with four gridlines under it.
+      const most = Math.max(...values.filter(value => value !== null), 0);
+      const step = [0.5, 1, 2, 2.5, 5].map(f => f * 10 ** Math.floor(Math.log10(Math.max(most, 1) / 4)))
+        .find(step => step * 4 >= most) ?? most / 4;
+      const high = step * 4 || 4;
+      const top = 18, bottom = height - 20, left = 38, right = width - 10;
+      const y = value => bottom - value / high * (bottom - top);
+      const slot = (right - left) / days.length;
+      const parts = [];
+      for (let line = 0; line <= 4; line++) {
+        const value = step * line;
+        const label = (chart.axis ?? chart.figure)(value).replace(/\.0$/, '');
+        parts.push(`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" class="chart-grid"/>`);
+        parts.push(`<text x="${left - 5}" y="${y(value) + 3.5}" text-anchor="end" class="chart-text">${label}</text>`);
+      }
+      days.forEach((day, i) => {
+        const x = left + slot * i;
+        const isToday = i === days.length - 1;
+        const name = isToday ? 'Today' : new Date(`${day.date}T12:00`).toLocaleDateString('en-CA', { weekday: 'short' });
+        parts.push(`<text x="${x + slot / 2}" y="${height - 6}" text-anchor="middle" class="chart-text">${name}</text>`);
+        const value = values[i];
+        if (value === null) return;
+        const barWidth = Math.min(slot * 0.62, 46);
+        const barX = x + (slot - barWidth) / 2;
+        parts.push(`<rect x="${barX}" y="${y(value)}" width="${barWidth}" height="${Math.max(bottom - y(value), 0.5)}" fill="${chart.ink}" stroke="${chart.ink}" class="bar-ink${isToday ? ' today' : ''}"/>`);
+        parts.push(`<text x="${x + slot / 2}" y="${y(value) - 4}" text-anchor="middle" fill="${chart.ink}" class="bar-figure">${chart.figure(value)}</text>`);
+      });
+      node.innerHTML = `<svg viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`;
+    }
+
+    function renderPhone(host) {
+      const phone = data.phone;
+      const condition = batteryCondition(phone);
+      const lamp = el('span', { className: `lamp${condition.lit ? ' lit' : ''}` });
+      paintLamp(lamp, condition.lamp);
+      const reading = (label, text) => el('div', { className: 'ups-reading' },
+        el('div', { className: 'ups-value', textContent: text }),
+        el('div', { className: 'plaque', textContent: label }));
+      host.replaceChildren(
+        el('div', { className: 'plaque fit phone-title', textContent: 'Pocket telephone' }),
+        el('div', { className: 'ups' },
+          el('div', { className: `signal${condition.alarm ? ' alarm' : ''}`, title: phone?.charging ?? '' },
+            lamp, el('div', { className: 'plaque', textContent: condition.text })),
+          reading('Storage free', phone?.storage == null ? '—' : `${phone.storage.toFixed(1)}%`),
+          reading('Last report', reportedWhen(phone?.updated))),
+        ...WALK_CHARTS.flatMap(chart => [
+          el('div', { className: 'plaque fit walk-title', textContent: `${chart.title} · the last week` }),
+          chart.node,
+        ]));
+      WALK_CHARTS.forEach(drawBars);
+    }
+
+    // Readings can be old in an outage, so a date that's gone by is passed over.
+    function renderPickup(host) {
+      if (data.panels?.pickups === false) {
+        host.replaceChildren();
+        return;
+      }
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const pickup = (data.pickups ?? []).find(({ date }) => date >= today);
+      if (!pickup) {
+        host.replaceChildren(el('div', { className: 'plaque fit' }, el('span', { textContent: 'No pickup scheduled' })));
+        return;
+      }
+      const day = new Date(`${pickup.date}T12:00`);
+      const when = pickup.date === today ? 'today' : day.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
+      // Unchanged readings leave the medallions be, so they don't flicker.
+      const key = `${when}|${pickup.items}`;
+      if (host.querySelector('.pickup-items')?.dataset.key === key) return;
+      const items = pickup.items.map(item => {
+        const [icon, name] = PICKUP_ITEMS[item] ?? ['', item];
+        return icon
+          ? el('img', { className: 'pickup-icon', src: `images/pickup-${icon}.webp`, alt: name, title: name })
+          : el('div', { className: 'plaque fit' }, el('span', { textContent: name }));
+      });
+      const row = el('div', { className: 'pickup-items' }, ...items);
+      row.dataset.key = key;
+      host.replaceChildren(row,
+        el('div', { className: 'plaque fit' }, el('span', { textContent: `Pickup ${when}` })));
+    }
+
+    function renderControls() {
+      const host = $('controls');
+      if (!data) {
+        host.replaceChildren(el('p', { className: 'readout', textContent: lost ? 'No readings yet.' : 'Waiting for the first readings…' }));
+        return;
+      }
+      if (draggingLever) return;
+      // Readings redraw these controls, which must not lose keyboard focus.
+      const active = host.contains(document.activeElement) ? document.activeElement : null;
+      const focusKey = active && (active.getAttribute('aria-label') || active.id || active.textContent);
+      [renderLights, renderClimate, renderWeather, renderElectricity, renderBlinds, renderPickup, renderDispatches, renderPhone][mode](host);
+      if (focusKey) {
+        [...host.querySelectorAll('button, input')]
+          .find(node => (node.getAttribute('aria-label') || node.id || node.textContent) === focusKey)
+          ?.focus();
+      }
+    }
+
+    function renderStatus() {
+      const time = lastUpdate ? lastUpdate.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : null;
+      const parts = [];
+      if (lost) {
+        parts.push(el('strong', { textContent: `Pressure lost: ${lostMessage}` }), time ? `Readings from ${time}` : '');
+      } else if (fault) {
+        parts.push(el('strong', { textContent: fault }));
+      } else if (time) {
+        parts.push(`Steam up · Read at ${time}`);
+      } else {
+        parts.push(el('strong', { textContent: 'Raising steam…' }));
+      }
+      $('status').replaceChildren(...parts);
+    }
+
+    // The modes by the part of config.php each needs; api.php says which are
+    // set up, and the others' buttons are hidden. Time needs nothing.
+    const MODE_PANELS = { 0: 'lights', 1: 'climate', 2: 'weather', 3: 'electricity', 4: 'blinds', [DISPATCH_MODE]: 'dispatches', [PHONE_MODE]: 'phone' };
+    const modeShown = i => data?.panels?.[MODE_PANELS[i]] !== false;
+
+    function renderModes() {
+      const host = $('modes');
+      if (!modeShown(mode)) mode = MODES.findIndex((_, i) => modeShown(i));
+      if (!host.children.length) {
+        MODES.forEach((name, i) => {
+          host.append(el('button', { className: 'mode-btn', onclick: () => setMode(i) },
+            el('span', { className: 'lamp' }), el('span', { className: 'mode-name', textContent: name })));
+        });
+      }
+      [...host.children].forEach((button, i) => {
+        button.hidden = !modeShown(i);
+        button.setAttribute('aria-pressed', String(i === mode));
+        button.querySelector('.lamp').classList.toggle('lit', i === mode);
+      });
+    }
+
+    function render() {
+      $('console').classList.toggle('lost', lost);
+      $('console').classList.toggle('clocks', mode === TIME_MODE);
+      renderModes();
+      renderGauges();
+      renderControls();
+      renderStatus();
+    }
+
+    function setMode(next) {
+      if (next !== mode) {
+        // A change made while the switches were out of sight isn't played on return.
+        switchSeen.clear();
+        switchThrows.clear();
+      }
+      mode = next;
+      draggingLever = false;
+      try { localStorage.setItem('engine-room-mode', String(mode)); } catch (e) { /* see above */ }
+      render();
+      if (mode === 2 && !days) refreshForecast();
+      for (const [name, chart] of Object.entries(CHARTS)) if (mode === chart.mode && !chart.history) refreshHistory(name);
+      if (mode === PHONE_MODE && !activity) refreshActivity();
+    }
+
+    /* ── READINGS ── */
+    let refreshing = false;
+    async function refresh() {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const response = await fetch(API, { cache: 'no-store' });
+        const reply = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(reply.error || 'Home Assistant did not answer');
+        // Which times count depends on whether each blind is open or closed.
+        const ends = blinds => JSON.stringify(blinds?.map(b => b.members.map(m => m.position === 0 || m.position === 100 ? m.position : null)));
+        if (data && ends(data.blinds) !== ends(reply.blinds)) refreshSchedule();
+        data = reply;
+        lost = false;
+        lastUpdate = new Date();
+        settlePending();
+        if (targetTimer === null && !pending.has('target')) draftTarget = null;
+      } catch (error) {
+        lost = true;
+        lostMessage = error.message === 'Failed to fetch' ? 'the panel cannot reach its script' : error.message;
+      } finally {
+        refreshing = false;
+        render();
+      }
+    }
+
+    async function refreshForecast() {
+      try {
+        const response = await fetch(`${API}?forecast=1`, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        ({ days, hours } = await response.json());
+      } catch (e) {
+        days = days ?? [];
+      }
+      if (mode === 2) renderControls();
+    }
+
+    // Fetched again a minute after the next opening or closing, so that a time
+    // never stays up once it has passed.
+    async function refreshSchedule() {
+      try {
+        const response = await fetch(`${API}?schedule=1`, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        schedule = (await response.json()).blinds;
+      } catch (e) {
+        // Keep the last timetable: the times show only once there is one.
+      }
+      const soonest = Math.min(...(schedule ?? []).flatMap(s => [s.open, s.close])
+        .filter(Boolean).map(next => new Date(next.time) - Date.now()));
+      clearTimeout(scheduleTimer);
+      scheduleTimer = setTimeout(refreshSchedule, Math.max(Math.min(soonest + 60000, SCHEDULE_MS), 60000));
+      if (mode === 4 && data) renderControls();
+    }
+
+    async function refreshHistory(name) {
+      const chart = CHARTS[name];
+      try {
+        const response = await fetch(`${API}?history=${name}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        chart.history = (await response.json()).points;
+      } catch (e) {
+        chart.history = chart.history ?? [];
+      }
+      if (mode === chart.mode && data) renderControls();
+    }
+    const refreshHistories = () => Object.keys(CHARTS).forEach(refreshHistory);
+
+    async function refreshActivity() {
+      try {
+        const response = await fetch(`${API}?activity=1`, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        activity = (await response.json()).days;
+      } catch (e) {
+        activity = activity ?? [];
+      }
+      if (mode === PHONE_MODE && data) renderControls();
+    }
+
+    // With ?fit in the address, the panel is enlarged to fill the window's
+    // width, for a screen of its own. Phones and ordinary visits are unchanged.
+    // A transform rather than zoom: browsers disagree on how zoom treats the
+    // gauges' cqw lettering, and some scale it twice.
+    const FIT = new URLSearchParams(location.search).has('fit');
+    const PAGE_WIDTH = 760; // .page's max-width
+    function fitPage() {
+      if (!FIT) return;
+      const scale = Math.max(1, document.documentElement.clientWidth / PAGE_WIDTH);
+      const page = document.querySelector('.page');
+      page.style.transformOrigin = 'top center';
+      page.style.transform = scale > 1 ? `scale(${scale})` : '';
+    }
+
+    // Watching the page rather than the window also catches a scrollbar
+    // appearing once the enlarged panel is taller than the screen.
+    if (FIT) new ResizeObserver(fitPage).observe(document.documentElement);
+    render();
+    refresh();
+    refreshForecast();
+    refreshSchedule();
+    refreshHistories();
+    refreshActivity();
+    setInterval(refreshHistories, HISTORY_MS);
+    setInterval(refreshActivity, HISTORY_MS);
+    window.addEventListener('resize', () => {
+      const chart = Object.values(CHARTS).find(chart => chart.mode === mode);
+      if (chart && data) drawChart(chart);
+      if (mode === PHONE_MODE && data) WALK_CHARTS.forEach(drawBars);
+    });
+    setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+    setInterval(refreshForecast, FORECAST_MS);
+
+    // A screen left open, on a wall or in a Home Assistant dashboard, can keep
+    // showing a saved copy of this page after a deploy, as the server may
+    // send no word on how long to keep it. So the page asks whether the
+    // server's copy is newer than its own, and reloads if it is; it tries once
+    // for each new version, so a browser that still serves the old copy
+    // doesn't reload over and over.
+    const PAGE_CHECK_MS = 5 * 60 * 1000;
+    async function checkForNewPage() {
+      try {
+        const response = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+        const served = Date.parse(response.headers.get('Last-Modified'));
+        const mine = Date.parse(document.lastModified);
+        if (!response.ok || !served || !mine || served <= mine + 1000) return;
+        const tried = sessionStorage.getItem('engine-room-reloaded-for');
+        if (tried === String(served)) return;
+        sessionStorage.setItem('engine-room-reloaded-for', String(served));
+        location.reload();
+      } catch (e) {
+        // Offline, or no session storage: try again later.
+      }
+    }
+    checkForNewPage();
+    setInterval(checkForNewPage, PAGE_CHECK_MS);
+    setInterval(() => { if (mode === TIME_MODE && !document.hidden) renderGauges(); }, 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  </script>
+</body>
+
+</html>
